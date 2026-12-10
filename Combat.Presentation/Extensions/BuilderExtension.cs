@@ -1,3 +1,4 @@
+using Combat.Presentation.BackgroundServices;
 using Combat.Presentation.Extensions.LogExtension;
 using Combat.Presentation.Grpc.Interceptors;
 using Combat.Presentation.Middleware;
@@ -25,12 +26,30 @@ public static class BuilderExtension
             } }
             """ + "\n";
 
+    public const string LocalFrontendsCorsPolicy = "LocalFrontends";
+
     public static WebApplicationBuilder ConfigureApi(this WebApplicationBuilder builder)
     {
+        string[] allowedOrigins =
+            builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        builder.Services.AddCors(options =>
+            options.AddPolicy(
+                LocalFrontendsCorsPolicy,
+                policy =>
+                    policy
+                        .WithOrigins(allowedOrigins)
+                        .AllowAnyHeader()
+                        .AllowAnyMethod()
+                        .WithExposedHeaders("X-Correlation-Id")
+            )
+        );
+
         builder.Services.AddControllers();
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
+        builder.Services.AddSignalR();
+        builder.Services.AddHostedService<PendingCombatReportsWorker>();
         builder.Services.AddGrpc(options =>
         {
             options.Interceptors.Add<CorrelationIdInterceptor>();
