@@ -3,16 +3,29 @@ using Combat.Presentation.Extensions.LogExtension;
 using Combat.Presentation.Grpc.Interceptors;
 using Combat.Presentation.Middleware;
 using Serilog;
+using Serilog.Templates;
 
 namespace Combat.Presentation.Extensions;
 
 public static class BuilderExtension
 {
-    /// <summary>
-    /// Lets a frontend dev server on another port call the service directly. Browsers
-    /// normally reach services through the API Gateway, which owns CORS (ADR-GLOB-003):
-    /// the policy is only applied in Development, for the origins in Cors:AllowedOrigins.
-    /// </summary>
+    private const string ConsoleJsonTemplate =
+        """
+            { {
+                timestamp: @t,
+                level: level,
+                service: 'combat-backend',
+                origin: 'backend',
+                message: @m,
+                properties: Rest(),
+                exception: if @x is not null then {
+                    type: TypeOf(@x),
+                    message: Inspect(@x).Message,
+                    stack: Inspect(@x).StackTrace
+                } else undefined()
+            } }
+            """ + "\n";
+
     public const string LocalFrontendsCorsPolicy = "LocalFrontends";
 
     public static WebApplicationBuilder ConfigureApi(this WebApplicationBuilder builder)
@@ -62,7 +75,9 @@ public static class BuilderExtension
                     .ReadFrom.Configuration(context.Configuration)
                     .Enrich.FromLogContext()
                     .Enrich.With<LowercaseLevelEnricher>()
-                    .Destructure.With<IgnoreLoggingDestructuringPolicy>();
+                    .Enrich.With<SensitiveDataEnricher>()
+                    .Destructure.With<IgnoreLoggingDestructuringPolicy>()
+                    .WriteTo.Console(new ExpressionTemplate(ConsoleJsonTemplate));
             },
             preserveStaticLogger: true
         );
