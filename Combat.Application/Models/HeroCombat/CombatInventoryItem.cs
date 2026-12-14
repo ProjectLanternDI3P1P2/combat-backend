@@ -8,4 +8,5 @@ public sealed record CombatInventoryItem
     // Kept as text until the item vocabulary is agreed with the Rewards service.
     public required string Category { get; init; }
     public required int Quantity { get; init; }
+    public IReadOnlyList<Combat.Domain.ValueObjects.ItemEffect> Effects { get; init; } = [];
 }

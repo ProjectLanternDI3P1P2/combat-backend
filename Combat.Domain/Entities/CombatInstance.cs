@@ -280,7 +280,12 @@ public sealed class CombatInstance
     /// <summary>Resolves a hero's action, then the monsters' turns that follow it.</summary>
     /// <returns>The events produced, in order. A replayed command returns the same events.</returns>
     /// <exception cref="FightRuleViolationException">The attempt is refused; nothing changed.</exception>
-    public IReadOnlyList<FightEvent> Submit(FightAction action, IDice dice, DateTimeOffset now, int? remainingQuantity = null)
+    public IReadOnlyList<FightEvent> Submit(
+        FightAction action,
+        IDice dice,
+        DateTimeOffset now,
+        int? remainingQuantity = null
+    )
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(dice);
@@ -302,10 +307,40 @@ public sealed class CombatInstance
         {
             var item = actor.FindItem(action.ItemId!.Value)!;
             var target = actor;
-            actor.ConsumeItem(item.ItemId, remainingQuantity ?? throw Refuse("Rewards must confirm consumption."));
+            actor.ConsumeItem(
+                item.ItemId,
+                remainingQuantity ?? throw Refuse("Rewards must confirm consumption.")
+            );
             Record(produced, FightEventType.ItemUsed, actor, target, label: item.Name);
-            int healed = target.Heal(Math.Max(1, target.MaxHp / 4));
-            Record(produced, FightEventType.Healed, actor, target, healed, item.Name);
+            foreach (ItemEffect effect in item.Effects)
+            {
+                switch (effect.Kind)
+                {
+                    case ItemEffectKind.RestoreHp:
+                        Record(
+                            produced,
+                            FightEventType.Healed,
+                            actor,
+                            target,
+                            target.Heal(effect.Amount(target.MaxHp)),
+                            item.Name
+                        );
+                        break;
+                    case ItemEffectKind.RestoreMana:
+                        Record(
+                            produced,
+                            FightEventType.ManaRestored,
+                            actor,
+                            target,
+                            target.RestoreMana(effect.Amount(target.MaxMana)),
+                            item.Name
+                        );
+                        break;
+                    default:
+                        target.AddItemEffect(item.Name, effect);
+                        break;
+                }
+            }
         }
         else
         {
@@ -410,10 +445,14 @@ public sealed class CombatInstance
 
                 break;
             case FightActionType.Item:
-                if (action.ItemId is not { } itemId || actor.FindItem(itemId) is not { Quantity: > 0 } item
-                    || !string.Equals(item.Category, "POTION", StringComparison.OrdinalIgnoreCase))
+                if (
+                    action.ItemId is not { } itemId
+                    || actor.FindItem(itemId) is not { Quantity: > 0 } item
+                    || item.Effects.Count == 0
+                    || item.Effects.Any(effect => !effect.IsSupported)
+                )
                 {
-                    throw Refuse("choose an available potion.");
+                    throw Refuse("choose an available consumable with supported effects.");
                 }
 
                 if (action.TargetId is { } targetId && targetId != actor.FighterId)
@@ -583,8 +622,8 @@ public sealed class CombatInstance
         }
 
         int damage = CalculateDamage(
-            attacker.Stats.Attack,
-            target.Stats.Defense,
+            attacker.EffectiveStat(ItemEffectKind.BuffAttack, attacker.Stats.Attack),
+            target.EffectiveStat(ItemEffectKind.BuffDefense, target.Stats.Defense),
             powerPercent,
             dice
         );
@@ -621,6 +660,21 @@ public sealed class CombatInstance
 
             if (next.IsHero)
             {
+                foreach (FighterEffect effect in next.TickItemEffects())
+                {
+                    if (effect.ItemEffect is { Kind: ItemEffectKind.RegenHp } regeneration)
+                    {
+                        Record(
+                            produced,
+                            FightEventType.Healed,
+                            next,
+                            next,
+                            next.Heal(regeneration.Amount(next.MaxHp)),
+                            effect.Name
+                        );
+                    }
+                }
+
                 TurnDeadline = now.AddSeconds(Math.Max(1, TurnDurationSeconds));
                 return;
             }

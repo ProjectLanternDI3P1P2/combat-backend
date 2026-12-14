@@ -80,14 +80,18 @@ public sealed record CombatFighterView(
             fighter.MaxHp,
             fighter.CurrentMana,
             fighter.MaxMana,
-            fighter.Stats.Attack,
-            fighter.Stats.Defense,
+            fighter.EffectiveStat(ItemEffectKind.BuffAttack, fighter.Stats.Attack),
+            fighter.EffectiveStat(ItemEffectKind.BuffDefense, fighter.Stats.Defense),
             fighter.Stats.Speed,
             fighter.State,
             fighter.IsDefending,
             fighter.Abilities,
             fighter.Visual,
             fighter.InitialState.ActiveWeapon,
-            fighter.Items
+            [
+                .. fighter.Items.Where(item =>
+                    item.Effects.Count > 0 && item.Effects.All(effect => effect.IsSupported)
+                ),
+            ]
         );
 }

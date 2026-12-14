@@ -356,12 +356,22 @@ public sealed class CombatInstanceEngineTests
     [Fact]
     public void Potion_OnlyHealsOwnerAndReplaysOnce()
     {
-        var potion = new FighterItem(Guid.NewGuid(), "Potion", "POTION", 2);
+        var potion = new FighterItem(
+            Guid.NewGuid(),
+            "Potion",
+            "POTION",
+            2,
+            [new ItemEffect(ItemEffectKind.RestoreHp, true, 25, 0)]
+        );
         Fighter owner = Hero(hp: 40, speed: 20, items: [potion]);
         Fighter ally = Hero();
         CombatInstance combat = Start([owner, ally], [Monster()]);
-        var action = Action(owner, FightActionType.Item, owner.FighterId) with { ItemId = potion.ItemId };
-        Action misuse = () => combat.ValidateConsumableUse(action with { TargetId = ally.FighterId }, Now);
+        var action = Action(owner, FightActionType.Item, owner.FighterId) with
+        {
+            ItemId = potion.ItemId,
+        };
+        Action misuse = () =>
+            combat.ValidateConsumableUse(action with { TargetId = ally.FighterId }, Now);
         misuse.Should().Throw<Combat.Domain.Exceptions.FightRuleViolationException>();
         var events = combat.Submit(action, _dice, Now, remainingQuantity: 1);
         combat.Submit(action, _dice, Now).Should().Equal(events);
