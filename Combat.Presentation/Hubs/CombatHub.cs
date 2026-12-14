@@ -198,7 +198,11 @@ public sealed class CombatHub(IMediator mediator, ICombatResultReporter reporter
         }
         catch (ConsumableRejectedException exception)
         {
-            return CombatCommandResult.Refuse(commandId, CombatCommandErrorCodes.Refused, exception.Message);
+            return CombatCommandResult.Refuse(
+                commandId,
+                CombatCommandErrorCodes.Refused,
+                exception.Message
+            );
         }
         catch (FightRuleViolationException exception)
         {

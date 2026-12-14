@@ -17,7 +17,11 @@ public sealed class HeroFighterInitializer(
         CancellationToken cancellationToken
     )
     {
-        HeroCombatData data = await heroCombatDataProvider.GetAsync(heroId, cancellationToken, runId);
+        HeroCombatData data = await heroCombatDataProvider.GetAsync(
+            heroId,
+            cancellationToken,
+            runId
+        );
 
         Fighter fighter = HeroFighterFactory.Create(data, currentHp, currentMana);
 

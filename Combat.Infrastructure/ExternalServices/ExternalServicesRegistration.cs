@@ -36,8 +36,11 @@ public static class ExternalServicesRegistration
             services.AddHeroSnapshotClientWithMockFallback<Grpc.Clients.PlayerHeroSnapshotGrpcClient>();
         }
 
-        services.AddGrpcClient<Reward.Contracts.V1.RewardCombatService.RewardCombatServiceClient>(options =>
-            options.Address = new Uri(configuration["Grpc:Rewards:Address"] ?? "http://reward:8081")
+        services.AddGrpcClient<Reward.Contracts.V1.RewardCombatService.RewardCombatServiceClient>(
+            options =>
+                options.Address = new Uri(
+                    configuration["Grpc:Rewards:Address"] ?? "http://reward:8081"
+                )
         );
         if (rewardsOptions.IsMockFallbackEnabled)
         {

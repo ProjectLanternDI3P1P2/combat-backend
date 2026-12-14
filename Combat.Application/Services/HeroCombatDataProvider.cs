@@ -12,7 +12,11 @@ public sealed class HeroCombatDataProvider(
     ILogger logger
 ) : IHeroCombatDataProvider
 {
-    public async Task<HeroCombatData> GetAsync(Guid heroId, CancellationToken cancellationToken, Guid? runId = null)
+    public async Task<HeroCombatData> GetAsync(
+        Guid heroId,
+        CancellationToken cancellationToken,
+        Guid? runId = null
+    )
     {
         logger.Information("Retrieving combat data for hero {HeroId}.", heroId);
 
@@ -26,10 +30,13 @@ public sealed class HeroCombatDataProvider(
                 heroId,
                 cancellationToken
             );
-            Task<CombatInventorySnapshot> inventoryTask =
-                runId.HasValue
-                    ? combatInventoryClient.GetCombatInventorySnapshotAsync(heroId, runId.Value, cancellationToken)
-                    : Task.FromResult(new CombatInventorySnapshot { HeroId = heroId, Items = [] });
+            Task<CombatInventorySnapshot> inventoryTask = runId.HasValue
+                ? combatInventoryClient.GetCombatInventorySnapshotAsync(
+                    heroId,
+                    runId.Value,
+                    cancellationToken
+                )
+                : Task.FromResult(new CombatInventorySnapshot { HeroId = heroId, Items = [] });
 
             await Task.WhenAll(heroTask, inventoryTask);
 
@@ -118,9 +125,14 @@ public sealed class HeroCombatDataProvider(
                 errors.Add($"Ability '{ability.Code}' has a negative mana cost or power.");
             }
 
-            if (!Enum.GetNames<AbilityTarget>().Contains(ability.TargetType, StringComparer.OrdinalIgnoreCase))
+            if (
+                !Enum.GetNames<AbilityTarget>()
+                    .Contains(ability.TargetType, StringComparer.OrdinalIgnoreCase)
+            )
             {
-                errors.Add($"Ability '{ability.Code}' has unsupported target '{ability.TargetType}'.");
+                errors.Add(
+                    $"Ability '{ability.Code}' has unsupported target '{ability.TargetType}'."
+                );
             }
         }
 

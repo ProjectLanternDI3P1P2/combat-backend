@@ -63,7 +63,8 @@ public sealed class CombatInstanceRepositoryTests
         hero.Stats.Attack.Should().Be(10);
         hero.Abilities.Should().ContainSingle();
         hero.Items.Should().ContainSingle().Which.Quantity.Should().Be(2);
-        hero.InitialState.ActiveWeapon.Should().Be(combat.Fighters.Single(f => f.Type == FighterType.Hero).InitialState.ActiveWeapon);
+        hero.InitialState.ActiveWeapon.Should()
+            .Be(combat.Fighters.Single(f => f.Type == FighterType.Hero).InitialState.ActiveWeapon);
     }
 
     [Fact]

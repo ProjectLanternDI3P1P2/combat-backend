@@ -69,7 +69,11 @@ public sealed class SubmitCombatActionCommandHandler(
             {
                 Fighter actor = combat.ValidateConsumableUse(action, now);
                 remainingQuantity = await inventory.ConsumeAsync(
-                    actor.ExternalId, combat.RunId, action.ItemId!.Value, action.CommandId, cancellationToken
+                    actor.ExternalId,
+                    combat.RunId,
+                    action.ItemId!.Value,
+                    action.CommandId,
+                    cancellationToken
                 );
             }
             events = combat.Submit(action, dice, now, remainingQuantity);

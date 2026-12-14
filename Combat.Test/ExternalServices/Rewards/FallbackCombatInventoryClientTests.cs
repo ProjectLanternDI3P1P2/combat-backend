@@ -32,7 +32,11 @@ public class FallbackCombatInventoryClientTests
         Guid heroId = MockHeroCatalog.MageHeroId;
         _realClientMock
             .Setup(client =>
-                client.GetCombatInventorySnapshotAsync(heroId, _runId, It.IsAny<CancellationToken>())
+                client.GetCombatInventorySnapshotAsync(
+                    heroId,
+                    _runId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ThrowsAsync(new ExternalServiceUnavailableException("Rewards"));
 
@@ -53,14 +57,22 @@ public class FallbackCombatInventoryClientTests
         Guid heroId = MockHeroCatalog.MageHeroId;
         _realClientMock
             .Setup(client =>
-                client.GetCombatInventorySnapshotAsync(heroId, _runId, It.IsAny<CancellationToken>())
+                client.GetCombatInventorySnapshotAsync(
+                    heroId,
+                    _runId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ThrowsAsync(new ExternalServiceUnavailableException("Rewards"));
 
         // Act
         Func<Task> act = () =>
             CreateClient(isMockFallbackEnabled: false)
-                .GetCombatInventorySnapshotAsync(heroId, _runId, TestContext.Current.CancellationToken);
+                .GetCombatInventorySnapshotAsync(
+                    heroId,
+                    _runId,
+                    TestContext.Current.CancellationToken
+                );
 
         // Assert
         await act.Should().ThrowAsync<ExternalServiceUnavailableException>();

@@ -53,7 +53,8 @@ public sealed class CreateCombatCommandHandlerTests
                 )
             )
             .ReturnsAsync(
-                (Guid heroId, Guid runId, int? hp, int? mana, CancellationToken _) => HeroFighter(heroId, hp)
+                (Guid heroId, Guid runId, int? hp, int? mana, CancellationToken _) =>
+                    HeroFighter(heroId, hp)
             );
         _monsterDefinitionRepository
             .Setup(repository =>

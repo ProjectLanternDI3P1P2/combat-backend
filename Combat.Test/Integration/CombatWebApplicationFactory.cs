@@ -46,7 +46,10 @@ public sealed class CombatWebApplicationFactory(string connectionString)
             services.RemoveAll<IHeroSnapshotClient>();
             services.AddScoped<IHeroSnapshotClient, MockHeroSnapshotClient>();
             services.RemoveAll<ICombatInventoryClient>();
-            services.AddScoped<ICombatInventoryClient, Combat.Infrastructure.ExternalServices.Rewards.MockCombatInventoryClient>();
+            services.AddScoped<
+                ICombatInventoryClient,
+                Combat.Infrastructure.ExternalServices.Rewards.MockCombatInventoryClient
+            >();
             services.RemoveAll<IDungeonCombatResultClient>();
             services.AddSingleton<IDungeonCombatResultClient>(DungeonResults);
         });

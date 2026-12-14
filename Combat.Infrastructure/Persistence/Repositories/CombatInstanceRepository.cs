@@ -139,7 +139,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             Deserialize<FighterAbility>(record.AbilitiesJson),
             Deserialize<FighterItem>(record.ItemsJson),
             Deserialize<FighterEffect>(record.EffectsJson),
-            record.ActiveWeaponJson is null ? null : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions)
+            record.ActiveWeaponJson is null
+                ? null
+                : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions)
         );
 
         return Fighter.Rehydrate(
@@ -197,7 +199,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 InitialDefense = fighter.InitialState.Stats.Defense,
                 InitialSpeed = fighter.InitialState.Stats.Speed,
                 AbilitiesJson = JsonSerializer.Serialize(fighter.Abilities, JsonOptions),
-                ActiveWeaponJson = fighter.InitialState.ActiveWeapon is null ? null : JsonSerializer.Serialize(fighter.InitialState.ActiveWeapon, JsonOptions),
+                ActiveWeaponJson = fighter.InitialState.ActiveWeapon is null
+                    ? null
+                    : JsonSerializer.Serialize(fighter.InitialState.ActiveWeapon, JsonOptions),
                 VisualJson = JsonSerializer.Serialize(fighter.Visual, JsonOptions),
             };
             CopyState(fighter, fighterRecord);
