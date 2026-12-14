@@ -36,8 +36,17 @@ public static class ExternalServicesRegistration
             services.AddHeroSnapshotClientWithMockFallback<Grpc.Clients.PlayerHeroSnapshotGrpcClient>();
         }
 
-        // No consumable item in combat yet: an empty inventory, never invented items.
-        services.AddScoped<ICombatInventoryClient, NoCombatInventoryClient>();
+        services.AddGrpcClient<Reward.Contracts.V1.RewardCombatService.RewardCombatServiceClient>(options =>
+            options.Address = new Uri(configuration["Grpc:Rewards:Address"] ?? "http://reward:8081")
+        );
+        if (rewardsOptions.IsMockFallbackEnabled)
+        {
+            services.AddCombatInventoryClientWithMockFallback<RewardsInventoryClient>();
+        }
+        else
+        {
+            services.AddScoped<ICombatInventoryClient, RewardsInventoryClient>();
+        }
 
         return services;
     }

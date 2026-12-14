@@ -51,7 +51,8 @@ public static class HeroFighterFactory
                 item.Name,
                 item.Category,
                 item.Quantity
-            ))
+            )),
+            activeWeapon: data.Inventory.ActiveWeapon
         );
 
         FighterVisual visual = FighterVisual.Hero(

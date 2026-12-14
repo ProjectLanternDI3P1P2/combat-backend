@@ -262,7 +262,7 @@ public sealed class Fighter
         Stats = stats;
     }
 
-    public void ConsumeItem(Guid itemId)
+    public void ConsumeItem(Guid itemId, int? remainingQuantity = null)
     {
         EnsureActive();
 
@@ -281,7 +281,7 @@ public sealed class Fighter
             throw new InvalidFighterOperationException(FighterId, $"item '{itemId}' is depleted.");
         }
 
-        _items[index] = new FighterItem(item.ItemId, item.Name, item.Category, item.Quantity - 1);
+        _items[index] = new FighterItem(item.ItemId, item.Name, item.Category, remainingQuantity ?? item.Quantity - 1);
     }
 
     public void StartDefending()

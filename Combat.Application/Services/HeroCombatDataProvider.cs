@@ -1,6 +1,7 @@
 using Combat.Application.Exceptions;
 using Combat.Application.Models.HeroCombat;
 using Combat.Application.Ports;
+using Combat.Domain.Enums;
 using ILogger = Serilog.ILogger;
 
 namespace Combat.Application.Services;
@@ -11,7 +12,7 @@ public sealed class HeroCombatDataProvider(
     ILogger logger
 ) : IHeroCombatDataProvider
 {
-    public async Task<HeroCombatData> GetAsync(Guid heroId, CancellationToken cancellationToken)
+    public async Task<HeroCombatData> GetAsync(Guid heroId, CancellationToken cancellationToken, Guid? runId = null)
     {
         logger.Information("Retrieving combat data for hero {HeroId}.", heroId);
 
@@ -26,7 +27,9 @@ public sealed class HeroCombatDataProvider(
                 cancellationToken
             );
             Task<CombatInventorySnapshot> inventoryTask =
-                combatInventoryClient.GetCombatInventorySnapshotAsync(heroId, cancellationToken);
+                runId.HasValue
+                    ? combatInventoryClient.GetCombatInventorySnapshotAsync(heroId, runId.Value, cancellationToken)
+                    : Task.FromResult(new CombatInventorySnapshot { HeroId = heroId, Items = [] });
 
             await Task.WhenAll(heroTask, inventoryTask);
 
@@ -102,9 +105,23 @@ public sealed class HeroCombatDataProvider(
             errors.Add("Combat stats cannot be negative.");
         }
 
-        if (hero.Abilities.Any(ability => ability.ManaCost < 0))
+        HashSet<string> abilityCodes = new(StringComparer.Ordinal);
+        foreach (HeroAbility ability in hero.Abilities)
         {
-            errors.Add("Ability mana cost cannot be negative.");
+            if (string.IsNullOrWhiteSpace(ability.Code) || !abilityCodes.Add(ability.Code))
+            {
+                errors.Add("Each ability must have a distinct, non-empty code.");
+            }
+
+            if (ability.ManaCost < 0 || ability.Power < 0)
+            {
+                errors.Add($"Ability '{ability.Code}' has a negative mana cost or power.");
+            }
+
+            if (!Enum.GetNames<AbilityTarget>().Contains(ability.TargetType, StringComparer.OrdinalIgnoreCase))
+            {
+                errors.Add($"Ability '{ability.Code}' has unsupported target '{ability.TargetType}'.");
+            }
         }
 
         if (data.Inventory.Items.Any(item => item.Quantity < 0))

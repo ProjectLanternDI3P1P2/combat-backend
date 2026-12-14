@@ -45,7 +45,7 @@ public class GetHeroCombatDataQueryHandlerTests
         };
 
         _providerMock
-            .Setup(provider => provider.GetAsync(heroId, It.IsAny<CancellationToken>()))
+            .Setup(provider => provider.GetAsync(heroId, It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(data);
 
         // Act
@@ -64,7 +64,7 @@ public class GetHeroCombatDataQueryHandlerTests
         // Arrange
         var heroId = Guid.NewGuid();
         _providerMock
-            .Setup(provider => provider.GetAsync(heroId, It.IsAny<CancellationToken>()))
+            .Setup(provider => provider.GetAsync(heroId, It.IsAny<CancellationToken>(), null))
             .ThrowsAsync(new HeroNotFoundException(heroId));
 
         // Act

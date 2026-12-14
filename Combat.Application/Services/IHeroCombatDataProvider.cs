@@ -8,5 +8,5 @@ namespace Combat.Application.Services;
 /// </summary>
 public interface IHeroCombatDataProvider
 {
-    Task<HeroCombatData> GetAsync(Guid heroId, CancellationToken cancellationToken);
+    Task<HeroCombatData> GetAsync(Guid heroId, CancellationToken cancellationToken, Guid? runId = null);
 }

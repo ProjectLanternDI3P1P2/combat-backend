@@ -11,5 +11,6 @@ public sealed record SubmitCombatActionCommand(
     Guid ActorId,
     FightActionType Type,
     Guid? TargetId,
-    string? AbilityCode
+    string? AbilityCode,
+    Guid? ItemId = null
 ) : ICommand<CombatActionResult>;

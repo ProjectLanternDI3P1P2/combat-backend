@@ -90,7 +90,8 @@ public sealed class CombatHub(IMediator mediator, ICombatResultReporter reporter
                 request.ActorId,
                 type,
                 request.TargetId,
-                request.AbilityCode
+                request.AbilityCode,
+                request.ItemId
             )
         );
     }
@@ -160,7 +161,6 @@ public sealed class CombatHub(IMediator mediator, ICombatResultReporter reporter
     {
         type = default;
         return !string.IsNullOrWhiteSpace(value)
-            && !value.Equals(nameof(FightActionType.Item), StringComparison.OrdinalIgnoreCase)
             && Enum.TryParse(value, ignoreCase: true, out type)
             && Enum.IsDefined(type);
     }
@@ -195,6 +195,10 @@ public sealed class CombatHub(IMediator mediator, ICombatResultReporter reporter
                 CombatCommandErrorCodes.NotFound,
                 exception.Message
             );
+        }
+        catch (ConsumableRejectedException exception)
+        {
+            return CombatCommandResult.Refuse(commandId, CombatCommandErrorCodes.Refused, exception.Message);
         }
         catch (FightRuleViolationException exception)
         {

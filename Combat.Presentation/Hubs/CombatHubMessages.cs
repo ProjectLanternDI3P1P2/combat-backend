@@ -14,7 +14,8 @@ public sealed record SubmitActionRequest(
     Guid ActorId,
     string Type,
     Guid? TargetId,
-    string? AbilityCode
+    string? AbilityCode,
+    Guid? ItemId = null
 );
 
 public sealed record PassTurnRequest(Guid CommandId, Guid CombatId, Guid ActorId);
@@ -126,7 +127,9 @@ public sealed record CombatFighterDto(
     string State,
     bool IsDefending,
     IReadOnlyList<CombatAbilityDto> Abilities,
-    CombatVisualDto Visual
+    CombatVisualDto Visual,
+    FighterWeapon? ActiveWeapon,
+    IReadOnlyList<FighterItem> Items
 )
 {
     public static CombatFighterDto From(CombatFighterView fighter)
@@ -157,7 +160,9 @@ public sealed record CombatFighterDto(
                     ability.Power
                 )),
             ],
-            CombatVisualDto.From(fighter.Visual)
+            CombatVisualDto.From(fighter.Visual),
+            fighter.ActiveWeapon,
+            fighter.Items
         );
     }
 }

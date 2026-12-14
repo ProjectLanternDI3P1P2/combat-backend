@@ -280,7 +280,7 @@ public sealed class CombatInstance
     /// <summary>Resolves a hero's action, then the monsters' turns that follow it.</summary>
     /// <returns>The events produced, in order. A replayed command returns the same events.</returns>
     /// <exception cref="FightRuleViolationException">The attempt is refused; nothing changed.</exception>
-    public IReadOnlyList<FightEvent> Submit(FightAction action, IDice dice, DateTimeOffset now)
+    public IReadOnlyList<FightEvent> Submit(FightAction action, IDice dice, DateTimeOffset now, int? remainingQuantity = null)
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(dice);
@@ -298,7 +298,19 @@ public sealed class CombatInstance
         Fighter actor = Validate(action);
         List<FightEvent> produced = [];
 
-        Resolve(actor, action, produced, dice);
+        if (action.Type == FightActionType.Item)
+        {
+            var item = actor.FindItem(action.ItemId!.Value)!;
+            var target = actor;
+            actor.ConsumeItem(item.ItemId, remainingQuantity ?? throw Refuse("Rewards must confirm consumption."));
+            Record(produced, FightEventType.ItemUsed, actor, target, label: item.Name);
+            int healed = target.Heal(Math.Max(1, target.MaxHp / 4));
+            Record(produced, FightEventType.Healed, actor, target, healed, item.Name);
+        }
+        else
+        {
+            Resolve(actor, action, produced, dice);
+        }
         if (!IsOver)
         {
             AdvanceTurn(produced, dice, now);
@@ -344,6 +356,16 @@ public sealed class CombatInstance
             )
             .ToList();
 
+    public Fighter ValidateConsumableUse(FightAction action, DateTimeOffset now)
+    {
+        if (TurnDeadline is { } deadline && deadline <= now)
+        {
+            throw Refuse("the turn is over: its deadline has passed.");
+        }
+
+        return Validate(action);
+    }
+
     private Fighter Validate(FightAction action)
     {
         if (IsOver)
@@ -388,7 +410,18 @@ public sealed class CombatInstance
 
                 break;
             case FightActionType.Item:
-                throw Refuse("items are not available in combat yet.");
+                if (action.ItemId is not { } itemId || actor.FindItem(itemId) is not { Quantity: > 0 } item
+                    || !string.Equals(item.Category, "POTION", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw Refuse("choose an available potion.");
+                }
+
+                if (action.TargetId is { } targetId && targetId != actor.FighterId)
+                {
+                    throw Refuse("a potion can only be used on yourself.");
+                }
+
+                break;
             case FightActionType.Flee when !CanFlee:
                 throw Refuse("there is no running away from a boss.");
             case FightActionType.Defend:

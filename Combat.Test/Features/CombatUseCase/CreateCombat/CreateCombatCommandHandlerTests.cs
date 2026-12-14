@@ -46,13 +46,14 @@ public sealed class CreateCombatCommandHandlerTests
             .Setup(initializer =>
                 initializer.InitializeAsync(
                     It.IsAny<Guid>(),
+                    It.IsAny<Guid>(),
                     It.IsAny<int?>(),
                     It.IsAny<int?>(),
                     It.IsAny<CancellationToken>()
                 )
             )
             .ReturnsAsync(
-                (Guid heroId, int? hp, int? mana, CancellationToken _) => HeroFighter(heroId, hp)
+                (Guid heroId, Guid runId, int? hp, int? mana, CancellationToken _) => HeroFighter(heroId, hp)
             );
         _monsterDefinitionRepository
             .Setup(repository =>
@@ -163,6 +164,7 @@ public sealed class CreateCombatCommandHandlerTests
         _heroFighterInitializer.Verify(initializer =>
             initializer.InitializeAsync(
                 command.Participants[0].HeroId,
+                command.RunId,
                 42,
                 7,
                 It.IsAny<CancellationToken>()
@@ -223,6 +225,7 @@ public sealed class CreateCombatCommandHandlerTests
         _heroFighterInitializer
             .Setup(initializer =>
                 initializer.InitializeAsync(
+                    It.IsAny<Guid>(),
                     It.IsAny<Guid>(),
                     It.IsAny<int?>(),
                     It.IsAny<int?>(),

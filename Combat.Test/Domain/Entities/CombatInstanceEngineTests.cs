@@ -353,6 +353,22 @@ public sealed class CombatInstanceEngineTests
         reloaded.RunId.Should().Be(combat.RunId);
     }
 
+    [Fact]
+    public void Potion_OnlyHealsOwnerAndReplaysOnce()
+    {
+        var potion = new FighterItem(Guid.NewGuid(), "Potion", "POTION", 2);
+        Fighter owner = Hero(hp: 40, speed: 20, items: [potion]);
+        Fighter ally = Hero();
+        CombatInstance combat = Start([owner, ally], [Monster()]);
+        var action = Action(owner, FightActionType.Item, owner.FighterId) with { ItemId = potion.ItemId };
+        Action misuse = () => combat.ValidateConsumableUse(action with { TargetId = ally.FighterId }, Now);
+        misuse.Should().Throw<Combat.Domain.Exceptions.FightRuleViolationException>();
+        var events = combat.Submit(action, _dice, Now, remainingQuantity: 1);
+        combat.Submit(action, _dice, Now).Should().Equal(events);
+        owner.CurrentHp.Should().Be(65);
+        owner.Items.Single().Quantity.Should().Be(1);
+    }
+
     private CombatInstance Start(
         IReadOnlyList<Fighter> heroes,
         IReadOnlyList<Fighter> monsters,
@@ -386,7 +402,8 @@ public sealed class CombatInstanceEngineTests
         int mana = 50,
         int attack = 20,
         int defense = 10,
-        int speed = 10
+        int speed = 10,
+        FighterItem[]? items = null
     ) =>
         Fighter.CreateHero(
             Guid.NewGuid(),
@@ -402,7 +419,7 @@ public sealed class CombatInstanceEngineTests
                     new FighterAbility("fireball", "Fireball", 10, "SingleEnemy", 160),
                     new FighterAbility("heal", "Heal", 5, "SingleAlly", 35),
                 ],
-                []
+                items ?? []
             ),
             isFromMockedData: false,
             FighterVisual.Hero("warrior", 1, "bob1", 1)

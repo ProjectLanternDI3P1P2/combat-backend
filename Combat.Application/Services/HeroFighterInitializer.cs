@@ -11,12 +11,13 @@ public sealed class HeroFighterInitializer(
 {
     public async Task<Fighter> InitializeAsync(
         Guid heroId,
+        Guid runId,
         int? currentHp,
         int? currentMana,
         CancellationToken cancellationToken
     )
     {
-        HeroCombatData data = await heroCombatDataProvider.GetAsync(heroId, cancellationToken);
+        HeroCombatData data = await heroCombatDataProvider.GetAsync(heroId, cancellationToken, runId);
 
         Fighter fighter = HeroFighterFactory.Create(data, currentHp, currentMana);
 

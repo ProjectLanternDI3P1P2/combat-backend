@@ -64,7 +64,9 @@ public sealed record CombatFighterView(
     FighterState State,
     bool IsDefending,
     IReadOnlyList<FighterAbility> Abilities,
-    FighterVisual Visual
+    FighterVisual Visual,
+    FighterWeapon? ActiveWeapon,
+    IReadOnlyList<FighterItem> Items
 )
 {
     public static CombatFighterView From(Fighter fighter) =>
@@ -84,6 +86,8 @@ public sealed record CombatFighterView(
             fighter.State,
             fighter.IsDefending,
             fighter.Abilities,
-            fighter.Visual
+            fighter.Visual,
+            fighter.InitialState.ActiveWeapon,
+            fighter.Items
         );
 }

@@ -43,6 +43,14 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         CancellationToken cancellationToken
     )
     {
+        if (dbContext.Database.IsNpgsql() && dbContext.Database.CurrentTransaction is not null)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({combatId.ToString()}, 0))",
+                cancellationToken
+            );
+        }
+
         CombatInstanceRecord? record = await dbContext
             .CombatInstances.Include(instance => instance.Fighters)
             .SingleOrDefaultAsync(instance => instance.CombatId == combatId, cancellationToken);
@@ -130,7 +138,8 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             new FighterStats(record.InitialAttack, record.InitialDefense, record.InitialSpeed),
             Deserialize<FighterAbility>(record.AbilitiesJson),
             Deserialize<FighterItem>(record.ItemsJson),
-            Deserialize<FighterEffect>(record.EffectsJson)
+            Deserialize<FighterEffect>(record.EffectsJson),
+            record.ActiveWeaponJson is null ? null : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions)
         );
 
         return Fighter.Rehydrate(
@@ -188,6 +197,7 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 InitialDefense = fighter.InitialState.Stats.Defense,
                 InitialSpeed = fighter.InitialState.Stats.Speed,
                 AbilitiesJson = JsonSerializer.Serialize(fighter.Abilities, JsonOptions),
+                ActiveWeaponJson = fighter.InitialState.ActiveWeapon is null ? null : JsonSerializer.Serialize(fighter.InitialState.ActiveWeapon, JsonOptions),
                 VisualJson = JsonSerializer.Serialize(fighter.Visual, JsonOptions),
             };
             CopyState(fighter, fighterRecord);
