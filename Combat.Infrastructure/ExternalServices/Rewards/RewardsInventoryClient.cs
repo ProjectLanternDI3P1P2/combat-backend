@@ -95,18 +95,10 @@ public sealed class RewardsInventoryClient(
             );
         }
 
-        var weapon = snapshot.ActiveWeapon;
         return new InventorySnapshot
         {
             HeroId = heroId,
-            ActiveWeapon = weapon is null
-                ? null
-                : new FighterWeapon(
-                    Guid.Parse(weapon.ItemId),
-                    weapon.HasItemInstanceId ? Guid.Parse(weapon.ItemInstanceId) : null,
-                    weapon.Name,
-                    weapon.BaseDamage
-                ),
+            ActiveWeapon = MapWeapon(snapshot.ActiveWeapon),
             Items =
             [
                 .. snapshot.Consumables.Select(item => new CombatInventoryItem
@@ -115,32 +107,50 @@ public sealed class RewardsInventoryClient(
                     Name = item.Name,
                     Category = item.Category,
                     Quantity = item.Quantity,
-                    Effects =
-                    [
-                        .. item.Effects.Select(effect => new ItemEffect(
-                            effect.ValueType is not (ModifierType.Flat or ModifierType.Percent)
-                                ? ItemEffectKind.Unsupported
-                                : effect.EffectCode switch
-                                {
-                                    ConsumableEffectCode.ConsumableEffectRestoreHp =>
-                                        ItemEffectKind.RestoreHp,
-                                    ConsumableEffectCode.ConsumableEffectRestoreMana =>
-                                        ItemEffectKind.RestoreMana,
-                                    ConsumableEffectCode.ConsumableEffectRegenHp =>
-                                        ItemEffectKind.RegenHp,
-                                    ConsumableEffectCode.ConsumableEffectBuffAttack =>
-                                        ItemEffectKind.BuffAttack,
-                                    ConsumableEffectCode.ConsumableEffectBuffDefense =>
-                                        ItemEffectKind.BuffDefense,
-                                    _ => ItemEffectKind.Unsupported,
-                                },
-                            effect.ValueType == ModifierType.Percent,
-                            effect.Value,
-                            effect.DurationTurns
-                        )),
-                    ],
+                    Effects = [.. item.Effects.Select(MapEffect)],
                 }),
             ],
         };
+    }
+
+    private static FighterWeapon? MapWeapon(CombatWeapon? weapon)
+    {
+        if (weapon is null)
+        {
+            return null;
+        }
+
+        Guid? instanceId = weapon.HasItemInstanceId ? Guid.Parse(weapon.ItemInstanceId) : null;
+        return new FighterWeapon(
+            Guid.Parse(weapon.ItemId),
+            instanceId,
+            weapon.Name,
+            weapon.BaseDamage
+        );
+    }
+
+    private static ItemEffect MapEffect(ConsumableEffect effect)
+    {
+        var kind = effect.EffectCode switch
+        {
+            ConsumableEffectCode.ConsumableEffectRestoreHp => ItemEffectKind.RestoreHp,
+            ConsumableEffectCode.ConsumableEffectRestoreMana => ItemEffectKind.RestoreMana,
+            ConsumableEffectCode.ConsumableEffectRegenHp => ItemEffectKind.RegenHp,
+            ConsumableEffectCode.ConsumableEffectBuffAttack => ItemEffectKind.BuffAttack,
+            ConsumableEffectCode.ConsumableEffectBuffDefense => ItemEffectKind.BuffDefense,
+            _ => ItemEffectKind.Unsupported,
+        };
+
+        if (effect.ValueType is not (ModifierType.Flat or ModifierType.Percent))
+        {
+            kind = ItemEffectKind.Unsupported;
+        }
+
+        return new ItemEffect(
+            kind,
+            effect.ValueType == ModifierType.Percent,
+            effect.Value,
+            effect.DurationTurns
+        );
     }
 }
