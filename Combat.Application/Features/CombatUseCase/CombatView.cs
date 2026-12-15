@@ -63,6 +63,7 @@ public sealed record CombatFighterView(
     int Speed,
     FighterState State,
     bool IsDefending,
+    IReadOnlyList<FighterEffect> Effects,
     IReadOnlyList<FighterAbility> Abilities,
     FighterVisual Visual
 )
@@ -83,6 +84,7 @@ public sealed record CombatFighterView(
             fighter.Stats.Speed,
             fighter.State,
             fighter.IsDefending,
+            fighter.Effects,
             fighter.Abilities,
             fighter.Visual
         );
