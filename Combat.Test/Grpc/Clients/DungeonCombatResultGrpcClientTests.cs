@@ -48,6 +48,7 @@ public sealed class DungeonCombatResultGrpcClientTests
         _sent.RunId.Should().Be(report.RunId.ToString());
         _sent.EncounterId.Should().Be(report.EncounterId.ToString());
         _sent.Outcome.Should().Be(expected);
+        _sent.EndedAt.ToDateTimeOffset().Should().Be(report.EndedAt);
         _sent.DefeatedElementIds.Should().Equal(report.DefeatedElementIds[0].ToString());
         var hero = _sent.Heroes.Should().ContainSingle().Subject;
         hero.HeroId.Should().Be(report.Heroes[0].HeroId.ToString());
@@ -102,6 +103,7 @@ public sealed class DungeonCombatResultGrpcClientTests
             Guid.NewGuid(),
             Guid.NewGuid(),
             result,
+            DateTimeOffset.UtcNow,
             [new HeroFinalState(Guid.NewGuid(), 42, 7, true)],
             [Guid.NewGuid()]
         );

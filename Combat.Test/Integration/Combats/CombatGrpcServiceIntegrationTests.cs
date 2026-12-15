@@ -3,6 +3,7 @@ using Combat.Application.Features.CombatUseCase.JoinCombat;
 using Combat.Application.Features.CombatUseCase.SubmitCombatAction;
 using Combat.Application.Services;
 using Combat.Contracts.V1;
+using Combat.Domain.Repositories;
 using Combat.Infrastructure.ExternalServices.Player;
 using Combat.Infrastructure.Persistence;
 using FluentAssertions;
@@ -181,12 +182,21 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
         (await reporter.ReportAsync(combatId, TestContext.Current.CancellationToken))
             .Should()
             .BeTrue();
-        factory
-            .DungeonResults.Reports.Where(report => report.CombatId == combatId)
+        var report = factory
+            .DungeonResults.Reports.Should()
+            .ContainSingle(r => r.CombatId == combatId)
+            .Which;
+        report.EncounterId.Should().Be(Guid.Parse(request.EncounterId));
+        var persisted = await scope
+            .ServiceProvider.GetRequiredService<ICombatInstanceRepository>()
+            .GetByIdAsync(combatId, TestContext.Current.CancellationToken);
+        report.EndedAt.Should().NotBeNull().And.Be(persisted!.EndedAt);
+        report
+            .Heroes.Select(hero => hero.HeroId)
             .Should()
-            .ContainSingle()
-            .Which.EncounterId.Should()
-            .Be(Guid.Parse(request.EncounterId));
+            .BeEquivalentTo(
+                request.Participants.Select(participant => Guid.Parse(participant.HeroId))
+            );
     }
 
     private async Task<CombatView> PlayUntilTheEndAsync(Guid combatId)
