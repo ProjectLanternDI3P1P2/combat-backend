@@ -126,6 +126,7 @@ public sealed record CombatFighterDto(
     int Speed,
     string State,
     bool IsDefending,
+    IReadOnlyList<CombatEffectDto> Effects,
     IReadOnlyList<CombatAbilityDto> Abilities,
     CombatVisualDto Visual,
     FighterWeapon? ActiveWeapon,
@@ -152,6 +153,14 @@ public sealed record CombatFighterDto(
             fighter.State == FighterState.KnockedOut ? "outOfCombat" : "active",
             fighter.IsDefending,
             [
+                .. fighter.Effects.Select(effect => new CombatEffectDto(
+                    effect.EffectId,
+                    effect.Name,
+                    effect.Kind.ToString(),
+                    effect.RemainingTurns
+                )),
+            ],
+            [
                 .. fighter.Abilities.Select(ability => new CombatAbilityDto(
                     ability.Code,
                     ability.Name,
@@ -166,6 +175,10 @@ public sealed record CombatFighterDto(
         );
     }
 }
+
+/// <param name="Kind">"Buff", "Debuff" or "StatusEffect".</param>
+/// <param name="RemainingTurns">Null for an effect with no intrinsic duration.</param>
+public sealed record CombatEffectDto(Guid Id, string Name, string Kind, int? RemainingTurns);
 
 public sealed record CombatAbilityDto(
     string Code,
