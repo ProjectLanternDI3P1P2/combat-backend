@@ -12,6 +12,7 @@ public interface IHeroFighterInitializer
     /// <param name="currentMana">Mana the hero still has in the run; null: full.</param>
     Task<Fighter> InitializeAsync(
         Guid heroId,
+        Guid runId,
         int? currentHp,
         int? currentMana,
         CancellationToken cancellationToken

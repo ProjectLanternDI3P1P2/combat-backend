@@ -75,6 +75,7 @@ public sealed class CombatFighterConfiguration : IEntityTypeConfiguration<Combat
             .HasColumnName("CombatFighterEffects");
 
         builder.Property(fighter => fighter.IsDefending).HasColumnName("CombatFighterIsDefending");
+        builder.Property(fighter => fighter.ActiveWeaponJson).HasColumnType("jsonb");
         builder
             .Property(fighter => fighter.VisualJson)
             .HasColumnType("jsonb")

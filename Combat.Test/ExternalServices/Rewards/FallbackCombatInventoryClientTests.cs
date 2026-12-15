@@ -12,6 +12,7 @@ namespace Combat.Test.ExternalServices.Rewards;
 
 public class FallbackCombatInventoryClientTests
 {
+    private readonly Guid _runId = Guid.NewGuid();
     private readonly Mock<ICombatInventoryClient> _realClientMock = new();
 
     private FallbackCombatInventoryClient CreateClient(bool isMockFallbackEnabled = true) =>
@@ -31,13 +32,17 @@ public class FallbackCombatInventoryClientTests
         Guid heroId = MockHeroCatalog.MageHeroId;
         _realClientMock
             .Setup(client =>
-                client.GetCombatInventorySnapshotAsync(heroId, It.IsAny<CancellationToken>())
+                client.GetCombatInventorySnapshotAsync(
+                    heroId,
+                    _runId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ThrowsAsync(new ExternalServiceUnavailableException("Rewards"));
 
         // Act
         CombatInventorySnapshot result = await CreateClient()
-            .GetCombatInventorySnapshotAsync(heroId, TestContext.Current.CancellationToken);
+            .GetCombatInventorySnapshotAsync(heroId, _runId, TestContext.Current.CancellationToken);
 
         // Assert
         result.HeroId.Should().Be(heroId);
@@ -52,14 +57,22 @@ public class FallbackCombatInventoryClientTests
         Guid heroId = MockHeroCatalog.MageHeroId;
         _realClientMock
             .Setup(client =>
-                client.GetCombatInventorySnapshotAsync(heroId, It.IsAny<CancellationToken>())
+                client.GetCombatInventorySnapshotAsync(
+                    heroId,
+                    _runId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ThrowsAsync(new ExternalServiceUnavailableException("Rewards"));
 
         // Act
         Func<Task> act = () =>
             CreateClient(isMockFallbackEnabled: false)
-                .GetCombatInventorySnapshotAsync(heroId, TestContext.Current.CancellationToken);
+                .GetCombatInventorySnapshotAsync(
+                    heroId,
+                    _runId,
+                    TestContext.Current.CancellationToken
+                );
 
         // Assert
         await act.Should().ThrowAsync<ExternalServiceUnavailableException>();

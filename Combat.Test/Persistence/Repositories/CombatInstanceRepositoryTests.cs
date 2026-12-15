@@ -62,7 +62,9 @@ public sealed class CombatInstanceRepositoryTests
         hero.MaxMana.Should().Be(50);
         hero.Stats.Attack.Should().Be(10);
         hero.Abilities.Should().ContainSingle();
-        hero.Items.Should().ContainSingle();
+        hero.Items.Should().ContainSingle().Which.Quantity.Should().Be(2);
+        hero.InitialState.ActiveWeapon.Should()
+            .Be(combat.Fighters.Single(f => f.Type == FighterType.Hero).InitialState.ActiveWeapon);
     }
 
     [Fact]
@@ -114,7 +116,8 @@ public sealed class CombatInstanceRepositoryTests
             maxMana: 50,
             stats: new FighterStats(10, 5, 8),
             abilities: [new FighterAbility("strike", "Strike", 5, "SingleEnemy", 150)],
-            items: [new FighterItem(Guid.NewGuid(), "Health Potion", "Consumable", 2)]
+            items: [new FighterItem(Guid.NewGuid(), "Health Potion", "Consumable", 2)],
+            activeWeapon: new FighterWeapon(Guid.NewGuid(), null, "Sword", 20)
         );
         var monsterState = new FighterInitialState(
             currentHp: 20,

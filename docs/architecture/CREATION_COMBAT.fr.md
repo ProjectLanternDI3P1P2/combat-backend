@@ -51,6 +51,8 @@ Le gameplay passe par SignalR `/hubs/combats` (ADR-GLOB-010) :
 targetId?, abilityCode? }` (`attack`, `ability`, `defend`, `pass`),
 `PassTurn`, événement `CombatStateChanged`. Chaque appel répond un
 `CombatCommandResult` (`accepted`, `error`, `snapshot`, `events` de la commande).
+Chaque participant du snapshot porte ses effets actifs, `effects[] { id, name, kind,
+remainingTurns? }` (`Buff`, `Debuff`, `StatusEffect`).
 Le moteur reprend les règles de la boucle de combat : initiative par vitesse,
 une action par tour, tours des monstres joués par le serveur, esquive,
 critique (10 %, x1,5), défense (-50 %). Il n'y a pas de fuite : un combat se termine par une victoire

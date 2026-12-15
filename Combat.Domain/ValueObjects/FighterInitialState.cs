@@ -14,7 +14,8 @@ public sealed record FighterInitialState
         FighterStats stats,
         IEnumerable<FighterAbility> abilities,
         IEnumerable<FighterItem> items,
-        IEnumerable<FighterEffect>? effects = null
+        IEnumerable<FighterEffect>? effects = null,
+        FighterWeapon? activeWeapon = null
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHp);
@@ -25,6 +26,7 @@ public sealed record FighterInitialState
         ArgumentOutOfRangeException.ThrowIfGreaterThan(currentMana, maxMana);
         ArgumentNullException.ThrowIfNull(stats);
 
+        ActiveWeapon = activeWeapon;
         CurrentHp = currentHp;
         MaxHp = maxHp;
         CurrentMana = currentMana;
@@ -36,6 +38,7 @@ public sealed record FighterInitialState
         Effects = (effects ?? []).ToList().AsReadOnly();
     }
 
+    public FighterWeapon? ActiveWeapon { get; }
     public int CurrentHp { get; }
     public int MaxHp { get; }
     public int CurrentMana { get; }

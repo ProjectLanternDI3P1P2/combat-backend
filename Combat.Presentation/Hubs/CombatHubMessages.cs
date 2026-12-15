@@ -14,7 +14,8 @@ public sealed record SubmitActionRequest(
     Guid ActorId,
     string Type,
     Guid? TargetId,
-    string? AbilityCode
+    string? AbilityCode,
+    Guid? ItemId = null
 );
 
 public sealed record PassTurnRequest(Guid CommandId, Guid CombatId, Guid ActorId);
@@ -123,8 +124,11 @@ public sealed record CombatFighterDto(
     int Speed,
     string State,
     bool IsDefending,
+    IReadOnlyList<CombatEffectDto> Effects,
     IReadOnlyList<CombatAbilityDto> Abilities,
-    CombatVisualDto Visual
+    CombatVisualDto Visual,
+    FighterWeapon? ActiveWeapon,
+    IReadOnlyList<FighterItem> Items
 )
 {
     public static CombatFighterDto From(CombatFighterView fighter)
@@ -147,6 +151,14 @@ public sealed record CombatFighterDto(
             fighter.State == FighterState.KnockedOut ? "outOfCombat" : "active",
             fighter.IsDefending,
             [
+                .. fighter.Effects.Select(effect => new CombatEffectDto(
+                    effect.EffectId,
+                    effect.Name,
+                    effect.Kind.ToString(),
+                    effect.RemainingTurns
+                )),
+            ],
+            [
                 .. fighter.Abilities.Select(ability => new CombatAbilityDto(
                     ability.Code,
                     ability.Name,
@@ -155,10 +167,16 @@ public sealed record CombatFighterDto(
                     ability.Power
                 )),
             ],
-            CombatVisualDto.From(fighter.Visual)
+            CombatVisualDto.From(fighter.Visual),
+            fighter.ActiveWeapon,
+            fighter.Items
         );
     }
 }
+
+/// <param name="Kind">"Buff", "Debuff" or "StatusEffect".</param>
+/// <param name="RemainingTurns">Null for an effect with no intrinsic duration.</param>
+public sealed record CombatEffectDto(Guid Id, string Name, string Kind, int? RemainingTurns);
 
 public sealed record CombatAbilityDto(
     string Code,
