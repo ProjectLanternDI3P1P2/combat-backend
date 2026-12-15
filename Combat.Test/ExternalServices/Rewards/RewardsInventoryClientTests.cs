@@ -1,3 +1,4 @@
+using Combat.Application.Exceptions;
 using Combat.Infrastructure.ExternalServices.Rewards;
 using FluentAssertions;
 using Grpc.Core;
@@ -9,6 +10,90 @@ namespace Combat.Test.ExternalServices.Rewards;
 
 public class RewardsInventoryClientTests
 {
+    [Fact]
+    public async Task Consume_ReturnsRewardsQuantityAndSendsCommandAsIdempotencyKey()
+    {
+        Guid hero = Guid.NewGuid(),
+            run = Guid.NewGuid(),
+            stack = Guid.NewGuid(),
+            command = Guid.NewGuid();
+        var token = TestContext.Current.CancellationToken;
+        var rpc = new Mock<RewardCombatService.RewardCombatServiceClient>(MockBehavior.Strict);
+        rpc.Setup(c =>
+                c.ConsumeCombatConsumableAsync(
+                    It.Is<ConsumeCombatConsumableRequest>(request =>
+                        request.HeroId == hero.ToString()
+                        && request.RunId == run.ToString()
+                        && request.RunItemId == stack.ToString()
+                        && request.IdempotencyKey == command.ToString()
+                    ),
+                    null,
+                    It.IsAny<DateTime?>(),
+                    token
+                )
+            )
+            .Returns(
+                ConsumeReply(
+                    Task.FromResult(new ConsumeCombatConsumableReply { RemainingQuantity = 4 })
+                )
+            );
+        var client = new RewardsInventoryClient(rpc.Object, new ConfigurationBuilder().Build());
+
+        int remaining = await client.ConsumeAsync(hero, run, stack, command, token);
+
+        remaining.Should().Be(4);
+    }
+
+    [Theory]
+    [InlineData(StatusCode.Unavailable, typeof(ExternalServiceUnavailableException))]
+    [InlineData(StatusCode.DeadlineExceeded, typeof(ExternalServiceUnavailableException))]
+    [InlineData(StatusCode.NotFound, typeof(ConsumableRejectedException))]
+    [InlineData(StatusCode.FailedPrecondition, typeof(ConsumableRejectedException))]
+    [InlineData(StatusCode.AlreadyExists, typeof(ConsumableRejectedException))]
+    [InlineData(StatusCode.Cancelled, typeof(RpcException))]
+    public async Task Consume_ClassifiesRewardsFailures(StatusCode code, Type expectedType)
+    {
+        var failure = new RpcException(new Status(code, "Rewards response"));
+        var rpc = new Mock<RewardCombatService.RewardCombatServiceClient>();
+        rpc.Setup(c =>
+                c.ConsumeCombatConsumableAsync(
+                    It.IsAny<ConsumeCombatConsumableRequest>(),
+                    null,
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(ConsumeReply(Task.FromException<ConsumeCombatConsumableReply>(failure)));
+        var client = new RewardsInventoryClient(rpc.Object, new ConfigurationBuilder().Build());
+
+        var exception = await Record.ExceptionAsync(() =>
+            client.ConsumeAsync(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                TestContext.Current.CancellationToken
+            )
+        );
+
+        exception.Should().BeOfType(expectedType);
+        if (code == StatusCode.Cancelled)
+            exception.Should().BeSameAs(failure);
+        else
+            exception!.InnerException.Should().BeSameAs(failure);
+    }
+
+    private static AsyncUnaryCall<ConsumeCombatConsumableReply> ConsumeReply(
+        Task<ConsumeCombatConsumableReply> response
+    ) =>
+        new(
+            response,
+            Task.FromResult(new Metadata()),
+            () => Status.DefaultSuccess,
+            () => new Metadata(),
+            () => { }
+        );
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
