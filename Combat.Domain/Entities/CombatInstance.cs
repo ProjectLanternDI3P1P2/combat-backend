@@ -15,7 +15,7 @@ namespace Combat.Domain.Entities;
 /// - one action per turn; a refused attempt changes nothing and keeps the turn;
 /// - monsters play on their own, right after a hero's action, until a hero must act;
 /// - a hero's turn has a server deadline; once it is past, the turn is passed;
-/// - the combat ends when one side is knocked out, or when the party flees.
+/// - the combat ends when one side is knocked out: victory or defeat, there is no way out.
 /// </summary>
 public sealed class CombatInstance
 {
@@ -25,7 +25,6 @@ public sealed class CombatInstance
     /// <summary>Defense that halves the damage of an attack: damage x 50 / (50 + defense).</summary>
     private const int DefenseScale = 50;
 
-    private const int FleeChancePercent = 60;
     private const int CriticalChancePercent = 10;
     private const int CriticalDamagePercent = 150;
 
@@ -122,7 +121,6 @@ public sealed class CombatInstance
     public IReadOnlyDictionary<Guid, ProcessedCommand> ProcessedCommands => _processedCommands;
 
     public bool IsOver => Status == CombatStatus.Completed;
-    public bool CanFlee => EncounterType != EncounterType.Boss;
     public bool IsResultReportPending => IsOver && ResultReportedAt is null;
 
     public static CombatInstance Create(
@@ -389,10 +387,7 @@ public sealed class CombatInstance
                 break;
             case FightActionType.Item:
                 throw Refuse("items are not available in combat yet.");
-            case FightActionType.Flee when !CanFlee:
-                throw Refuse("there is no running away from a boss.");
             case FightActionType.Defend:
-            case FightActionType.Flee:
             case FightActionType.Pass:
                 break;
             default:
@@ -437,20 +432,6 @@ public sealed class CombatInstance
 
             case FightActionType.Pass:
                 Record(produced, FightEventType.Passed, actor, null);
-                break;
-
-            case FightActionType.Flee:
-                if (dice.Chance(FleeChancePercent))
-                {
-                    Result = CombatResult.Fled;
-                    Status = CombatStatus.Completed;
-                    Record(produced, FightEventType.Fled, actor, null);
-                }
-                else
-                {
-                    Record(produced, FightEventType.FleeFailed, actor, null);
-                }
-
                 break;
         }
 
@@ -650,11 +631,6 @@ public sealed class CombatInstance
 
     private void CheckEnd(List<FightEvent> produced)
     {
-        if (Result == CombatResult.Fled)
-        {
-            return;
-        }
-
         if (Standing(FighterType.Monster).Count == 0)
         {
             Result = CombatResult.Victory;

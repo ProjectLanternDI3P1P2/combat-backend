@@ -18,7 +18,6 @@ public sealed record CombatView(
     Guid? ActiveFighterId,
     DateTimeOffset? TurnDeadline,
     int TurnDurationSeconds,
-    bool CanFlee,
     IReadOnlyList<Guid> UpcomingTurns,
     IReadOnlyList<CombatFighterView> Fighters,
     IReadOnlyList<FightEvent> Events
@@ -40,7 +39,6 @@ public sealed record CombatView(
             combat.ActiveFighterId,
             combat.TurnDeadline,
             combat.TurnDurationSeconds,
-            combat.CanFlee,
             combat.UpcomingTurns(),
             [.. combat.Fighters.Select(CombatFighterView.From)],
             combat.Events
