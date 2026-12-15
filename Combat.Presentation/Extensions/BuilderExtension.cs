@@ -4,6 +4,7 @@ using Combat.Presentation.Grpc.Interceptors;
 using Combat.Presentation.Middleware;
 using Serilog;
 using Serilog.Templates;
+using StackExchange.Redis;
 
 namespace Combat.Presentation.Extensions;
 
@@ -48,7 +49,18 @@ public static class BuilderExtension
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddOpenApi();
         builder.Services.AddHealthChecks();
-        builder.Services.AddSignalR();
+        var signalR = builder.Services.AddSignalR();
+        string? redisConnectionString = builder.Configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnectionString))
+        {
+            signalR.AddStackExchangeRedis(
+                redisConnectionString,
+                options =>
+                    options.Configuration.ChannelPrefix = RedisChannel.Literal(
+                        "lantern:combat:signalr"
+                    )
+            );
+        }
         builder.Services.AddHostedService<PendingCombatReportsWorker>();
         builder.Services.AddGrpc(options =>
         {
@@ -64,6 +76,19 @@ public static class BuilderExtension
         builder.Services.AddHttpClient();
 
         return builder;
+    }
+
+    public static void EnsureRedisBackplaneConfigured(this WebApplication app)
+    {
+        if (
+            app.Environment.IsProduction()
+            && string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Redis"))
+        )
+        {
+            throw new InvalidOperationException(
+                "ConnectionStrings:Redis is required in Production for the SignalR backplane."
+            );
+        }
     }
 
     private static void ConfigureLogger(WebApplicationBuilder builder)
