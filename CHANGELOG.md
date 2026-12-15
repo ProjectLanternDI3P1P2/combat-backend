@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.3.0...v1.4.0) (2026-12-15)
+
+
+### Added
+
+* **combat:** report the actual combat end time for XP eligibility ([b4c46f2](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/b4c46f2de5e6cf0fe2bdb9eb8933e19a86dab4be))
+
 ## [1.3.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.2.1...v1.3.0) (2026-12-15)
 
 
