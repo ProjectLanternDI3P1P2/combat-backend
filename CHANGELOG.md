@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.3.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.2.1...v1.3.0) (2026-12-15)
+
+
+### Added
+
+* **combat:** apply consumable effects from Rewards ([016ed83](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/016ed83b2b8939edb51026c781d07db2dcc0aeb7))
+* **combat:** load run inventory and consume potions (US1.2) ([d5a9cb7](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/d5a9cb75a1d3065291a9f495fe08d7d37a2f21a1))
+* **combat:** load run inventory and resolve self-use potions ([66c89e1](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/66c89e1102c4f3167b4ac2f5aef53119c6266db7))
+* **combat:** send the active effects of the fighters ([fcba7c8](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/fcba7c81edd406654de8fcb34ac8ac12acb9d31f))
+* **combat:** send the active effects of the fighters (US3.3) ([5b6af61](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5b6af61a948eb8d9ba367b8c336c54d4c2958bcf))
+* **logging:** emit structured JSON container logs ([47094a1](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/47094a13191f0354122e502de4d40edf846af3a5))
+* **signalr:** distribute hub messages through Redis ([011716b](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/011716be722a94b1d3ffee323ecbf589760efdb6))
+* **signalr:** distribute hub messages through Redis ([75883fc](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/75883fcbab8a3034ec66538035afebb3b655ef24))
+
+
+### Fixed
+
+* **combat:** read Rewards gRPC address from configuration ([dd11be0](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/dd11be0850253ef9eeeb9547b8a8f090fa95affa))
+* **combat:** remove the way to flee a combat ([3000159](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/3000159fdbf01561029ba3d26b8fb933b33a662d))
+* **combat:** remove the way to flee a combat (AB[#732](https://github.com/ProjectLanternDI3P1P2/combat-backend/issues/732)) ([0d9bc74](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/0d9bc74963c46201b39437fd63535460ccc75bd8))
+
+
+### Changed
+
+* **combat:** simplify Rewards inventory mapping ([e0cc234](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/e0cc234c5af146f7e2d6eafc8a2118698a3fa827))
+
 ## [1.2.1](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.2.0...v1.2.1) (2026-11-27)
 
 
