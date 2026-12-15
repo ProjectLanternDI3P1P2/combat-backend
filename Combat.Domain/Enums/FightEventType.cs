@@ -14,6 +14,8 @@ public enum FightEventType
     Healed,
     ManaRestored,
     Defended,
+
+    /// <summary>No longer produced. Kept: events are stored by number, and old combats hold it.</summary>
     FleeFailed,
 
     /// <summary>The active hero passed its turn.</summary>
@@ -21,6 +23,8 @@ public enum FightEventType
 
     /// <summary>The active hero did not act before the deadline: the turn is passed.</summary>
     TurnTimedOut,
+
+    /// <summary>No longer produced. Kept: events are stored by number, and old combats hold it.</summary>
     Fled,
     KnockedOut,
     Victory,

@@ -13,8 +13,7 @@ public sealed class CombatInstanceEngineTests
     private const int TurnSeconds = 30;
     private static readonly DateTimeOffset Now = new(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
 
-    // Always the middle of the range: no variance, first target, no miss, no critical,
-    // flee succeeds (50 <= 60).
+    // Always the middle of the range: no variance, first target, no miss, no critical.
     private readonly IDice _dice = new MiddleDice();
 
     [Fact]
@@ -166,44 +165,6 @@ public sealed class CombatInstanceEngineTests
         passive.Submit(Action(exposed, FightActionType.Pass), _dice, Now);
 
         (guarded.MaxHp - guarded.CurrentHp).Should().BeLessThan(exposed.MaxHp - exposed.CurrentHp);
-    }
-
-    [Fact]
-    public void Flee_FromABoss_IsRefused()
-    {
-        Fighter hero = Hero();
-        CombatInstance combat = Start([hero], [Monster()], EncounterType.Boss);
-
-        combat.CanFlee.Should().BeFalse();
-        Action act = () => combat.Submit(Action(hero, FightActionType.Flee), _dice, Now);
-
-        act.Should().Throw<FightRuleViolationException>();
-    }
-
-    [Fact]
-    public void Flee_Succeeds_EndsTheCombatAsFled()
-    {
-        Fighter hero = Hero();
-        CombatInstance combat = Start([hero], [Monster()]);
-
-        combat.Submit(Action(hero, FightActionType.Flee), _dice, Now);
-
-        combat.Status.Should().Be(CombatStatus.Completed);
-        combat.Result.Should().Be(CombatResult.Fled);
-        combat.Events.Select(e => e.Type).Should().Contain(FightEventType.Fled);
-    }
-
-    [Fact]
-    public void Flee_Fails_MonstersPlayAndTheHeroActsAgain()
-    {
-        Fighter hero = Hero();
-        CombatInstance combat = Start([hero], [Monster()], dice: new PercentDice(90));
-
-        combat.Submit(Action(hero, FightActionType.Flee), new PercentDice(90), Now);
-
-        combat.Status.Should().Be(CombatStatus.Active);
-        combat.Events.Select(e => e.Type).Should().Contain(FightEventType.FleeFailed);
-        combat.ActiveFighterId.Should().Be(hero.FighterId);
     }
 
     [Fact]
@@ -577,17 +538,5 @@ public sealed class CombatInstanceEngineTests
             maxInclusive - minInclusive == 99 ? 50
             : minInclusive == 85 ? 100
             : minInclusive;
-    }
-
-    /// <summary>Like <see cref="MiddleDice"/>, but percent rolls come from a script, then 50.</summary>
-    private sealed class PercentDice(params int[] percentRolls) : IDice
-    {
-        private readonly Queue<int> _rolls = new(percentRolls);
-        private readonly MiddleDice _middle = new();
-
-        public int Between(int minInclusive, int maxInclusive) =>
-            maxInclusive - minInclusive == 99 && _rolls.Count > 0
-                ? _rolls.Dequeue()
-                : _middle.Between(minInclusive, maxInclusive);
     }
 }

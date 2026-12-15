@@ -6,7 +6,6 @@ public enum FightActionType
     Ability,
     Item,
     Defend,
-    Flee,
 
     /// <summary>The hero does nothing this turn; also applied when the turn times out.</summary>
     Pass,
