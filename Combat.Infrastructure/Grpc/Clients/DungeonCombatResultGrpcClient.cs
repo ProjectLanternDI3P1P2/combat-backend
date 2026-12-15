@@ -3,6 +3,7 @@ using Combat.Application.Ports;
 using Combat.Domain.Enums;
 using Combat.Infrastructure.Grpc.Configuration;
 using Dungeon.Contracts.V1;
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using Microsoft.Extensions.Options;
 using ContractHeroFinalState = Dungeon.Contracts.V1.HeroFinalState;
@@ -38,6 +39,10 @@ public sealed class DungeonCombatResultGrpcClient(
                 _ => CombatOutcome.Unspecified,
             },
         };
+        // Progression compares departures with combat time, even on a delayed retry.
+        if (report.EndedAt is { } endedAt)
+            request.EndedAt = Timestamp.FromDateTimeOffset(endedAt);
+
         foreach (Application.Ports.HeroFinalState hero in report.Heroes)
         {
             request.Heroes.Add(

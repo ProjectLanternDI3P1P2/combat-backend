@@ -96,6 +96,7 @@ public sealed class CombatResultReporter(
             combat.RunId,
             combat.EncounterId,
             combat.Result!.Value,
+            combat.EndedAt,
             [
                 .. combat
                     .Fighters.Where(fighter => fighter.Type == FighterType.Hero)

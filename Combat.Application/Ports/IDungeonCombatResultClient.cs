@@ -16,6 +16,7 @@ public sealed record CombatResultReport(
     Guid RunId,
     Guid EncounterId,
     CombatResult Result,
+    DateTimeOffset? EndedAt,
     IReadOnlyList<HeroFinalState> Heroes,
     IReadOnlyList<Guid> DefeatedElementIds
 );
