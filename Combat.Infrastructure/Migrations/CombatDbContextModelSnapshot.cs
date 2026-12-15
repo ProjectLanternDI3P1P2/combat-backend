@@ -291,6 +291,8 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("CombatFighterType");
 
+                    b.Property<string>("ActiveWeaponJson").HasColumnType("jsonb");
+
                     b.Property<string>("VisualJson")
                         .IsRequired()
                         .HasColumnType("jsonb")

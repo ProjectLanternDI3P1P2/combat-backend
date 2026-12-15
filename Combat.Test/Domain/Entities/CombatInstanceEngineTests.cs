@@ -353,6 +353,159 @@ public sealed class CombatInstanceEngineTests
         reloaded.RunId.Should().Be(combat.RunId);
     }
 
+    [Fact]
+    public void Potion_OnlyHealsOwnerAndReplaysOnce()
+    {
+        var potion = new FighterItem(
+            Guid.NewGuid(),
+            "Potion",
+            "POTION",
+            2,
+            [new ItemEffect(ItemEffectKind.RestoreHp, true, 25, 0)]
+        );
+        Fighter owner = Hero(hp: 40, speed: 20, items: [potion]);
+        Fighter ally = Hero();
+        CombatInstance combat = Start([owner, ally], [Monster()]);
+        var action = Action(owner, FightActionType.Item, owner.FighterId) with
+        {
+            ItemId = potion.ItemId,
+        };
+        Action misuse = () =>
+            combat.ValidateConsumableUse(action with { TargetId = ally.FighterId }, Now);
+        misuse.Should().Throw<Combat.Domain.Exceptions.FightRuleViolationException>();
+        var events = combat.Submit(action, _dice, Now, remainingQuantity: 1);
+        combat.Submit(action, _dice, Now).Should().Equal(events);
+        owner.CurrentHp.Should().Be(65);
+        owner.Items.Single().Quantity.Should().Be(1);
+    }
+
+    [Fact]
+    public void Potion_RestoresManaUpToMaximumAndUsesRewardsQuantity()
+    {
+        var potion = new FighterItem(
+            Guid.NewGuid(),
+            "Mana potion",
+            "POTION",
+            3,
+            [new ItemEffect(ItemEffectKind.RestoreMana, false, 20, 0)]
+        );
+        Fighter hero = Hero(mana: 45, speed: 20, items: [potion]);
+        CombatInstance combat = Start([hero, Hero()], [Monster()]);
+        var action = Action(hero, FightActionType.Item) with { ItemId = potion.ItemId };
+
+        var events = combat.Submit(action, _dice, Now, remainingQuantity: 0);
+
+        hero.CurrentMana.Should().Be(50);
+        hero.Items.Single().Quantity.Should().Be(0);
+        events
+            .Should()
+            .ContainSingle(e =>
+                e.Type == FightEventType.ManaRestored
+                && e.TargetId == hero.FighterId
+                && e.Amount == 5
+            );
+    }
+
+    [Fact]
+    public void Potion_RegeneratesAtTheStartOfItsOwnersTurnsAndExpires()
+    {
+        var potion = new FighterItem(
+            Guid.NewGuid(),
+            "Regeneration potion",
+            "POTION",
+            1,
+            [new ItemEffect(ItemEffectKind.RegenHp, false, 7, 2)]
+        );
+        Fighter hero = Hero(hp: 40, speed: 20, items: [potion]);
+        Fighter ally = Hero(attack: 1, speed: 10);
+        CombatInstance combat = Start([hero, ally], [Monster(hp: 500, attack: 1)]);
+        var events = combat.Submit(
+            Action(hero, FightActionType.Item) with
+            {
+                ItemId = potion.ItemId,
+            },
+            _dice,
+            Now,
+            remainingQuantity: 0
+        );
+
+        hero.CurrentHp.Should().Be(40);
+        events.Should().NotContain(e => e.Type == FightEventType.Healed);
+        hero.Effects.Single().RemainingTurns.Should().Be(2);
+
+        for (int turnsLeft = 1; turnsLeft >= 0; turnsLeft--)
+        {
+            events = combat.Submit(Action(ally, FightActionType.Defend), _dice, Now);
+            events
+                .Should()
+                .ContainSingle(e =>
+                    e.Type == FightEventType.Healed && e.TargetId == hero.FighterId && e.Amount == 7
+                );
+            hero.Effects.Sum(effect => effect.RemainingTurns).Should().Be(turnsLeft);
+            combat.Submit(Action(hero, FightActionType.Defend), _dice, Now);
+        }
+
+        hero.Effects.Should().BeEmpty();
+        combat
+            .Submit(Action(ally, FightActionType.Defend), _dice, Now)
+            .Should()
+            .NotContain(e => e.Type == FightEventType.Healed);
+    }
+
+    [Theory]
+    [InlineData(ItemEffectKind.BuffAttack)]
+    [InlineData(ItemEffectKind.BuffDefense)]
+    public void Potion_BuffLastsThroughTheNextHeroTurn(ItemEffectKind kind)
+    {
+        var potion = new FighterItem(
+            Guid.NewGuid(),
+            "Stat potion",
+            "POTION",
+            1,
+            [new ItemEffect(kind, true, 50, 1)]
+        );
+        Fighter hero = Hero(speed: 20, items: [potion]);
+        CombatInstance combat = Start([hero], [Monster(hp: 500)]);
+
+        combat.Submit(
+            Action(hero, FightActionType.Item) with
+            {
+                ItemId = potion.ItemId,
+            },
+            _dice,
+            Now,
+            remainingQuantity: 0
+        );
+
+        hero.Effects.Single().RemainingTurns.Should().Be(1);
+        hero.EffectiveStat(kind, 20).Should().Be(30);
+        combat.Submit(Action(hero, FightActionType.Defend), _dice, Now);
+        hero.Effects.Should().BeEmpty();
+        hero.EffectiveStat(kind, 20).Should().Be(20);
+    }
+
+    [Fact]
+    public void Potion_RequiresAnUnexpiredTurnAndConfirmationFromRewards()
+    {
+        var potion = new FighterItem(
+            Guid.NewGuid(),
+            "Potion",
+            "POTION",
+            2,
+            [new ItemEffect(ItemEffectKind.RestoreHp, false, 10, 0)]
+        );
+        Fighter hero = Hero(hp: 40, speed: 20, items: [potion]);
+        CombatInstance combat = Start([hero], [Monster()]);
+        var action = Action(hero, FightActionType.Item) with { ItemId = potion.ItemId };
+
+        Action late = () => combat.ValidateConsumableUse(action, Now.AddSeconds(TurnSeconds));
+        late.Should().Throw<FightRuleViolationException>().WithMessage("*deadline*");
+        Action withoutConfirmation = () => combat.Submit(action, _dice, Now);
+        withoutConfirmation.Should().Throw<FightRuleViolationException>().WithMessage("*Rewards*");
+        hero.CurrentHp.Should().Be(40);
+        hero.Items.Single().Quantity.Should().Be(2);
+    }
+
     private CombatInstance Start(
         IReadOnlyList<Fighter> heroes,
         IReadOnlyList<Fighter> monsters,
@@ -386,7 +539,8 @@ public sealed class CombatInstanceEngineTests
         int mana = 50,
         int attack = 20,
         int defense = 10,
-        int speed = 10
+        int speed = 10,
+        FighterItem[]? items = null
     ) =>
         Fighter.CreateHero(
             Guid.NewGuid(),
@@ -402,7 +556,7 @@ public sealed class CombatInstanceEngineTests
                     new FighterAbility("fireball", "Fireball", 10, "SingleEnemy", 160),
                     new FighterAbility("heal", "Heal", 5, "SingleAlly", 35),
                 ],
-                []
+                items ?? []
             ),
             isFromMockedData: false,
             FighterVisual.Hero("warrior", 1, "bob1", 1)

@@ -262,7 +262,7 @@ public sealed class Fighter
         Stats = stats;
     }
 
-    public void ConsumeItem(Guid itemId)
+    public void ConsumeItem(Guid itemId, int? remainingQuantity = null)
     {
         EnsureActive();
 
@@ -281,7 +281,46 @@ public sealed class Fighter
             throw new InvalidFighterOperationException(FighterId, $"item '{itemId}' is depleted.");
         }
 
-        _items[index] = new FighterItem(item.ItemId, item.Name, item.Category, item.Quantity - 1);
+        _items[index] = new FighterItem(
+            item.ItemId,
+            item.Name,
+            item.Category,
+            remainingQuantity ?? item.Quantity - 1,
+            item.Effects
+        );
+    }
+
+    public void AddItemEffect(string name, ItemEffect effect)
+    {
+        int turns = effect.Kind == ItemEffectKind.RegenHp ? effect.Turns : effect.Turns + 1;
+        _effects.Add(
+            new FighterEffect(Guid.NewGuid(), name, FighterEffectKind.Buff, turns, effect)
+        );
+    }
+
+    public int EffectiveStat(ItemEffectKind kind, int basis) =>
+        (int)
+            Math.Min(
+                int.MaxValue,
+                basis
+                    + _effects
+                        .Where(effect => effect.ItemEffect?.Kind == kind)
+                        .Sum(effect => (long)effect.ItemEffect!.Amount(basis))
+            );
+
+    public IEnumerable<FighterEffect> TickItemEffects()
+    {
+        for (int index = _effects.Count - 1; index >= 0; index--)
+        {
+            FighterEffect effect = _effects[index];
+            if (effect.ItemEffect is null)
+                continue;
+            if (effect.RemainingTurns <= 1)
+                _effects.RemoveAt(index);
+            else
+                _effects[index] = effect with { RemainingTurns = effect.RemainingTurns - 1 };
+            yield return effect;
+        }
     }
 
     public void StartDefending()

@@ -2,7 +2,13 @@ namespace Combat.Domain.ValueObjects;
 
 public sealed record FighterItem
 {
-    public FighterItem(Guid itemId, string name, string category, int quantity)
+    public FighterItem(
+        Guid itemId,
+        string name,
+        string category,
+        int quantity,
+        IReadOnlyList<ItemEffect>? effects = null
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegative(quantity);
 
@@ -10,10 +16,12 @@ public sealed record FighterItem
         Name = name;
         Category = category;
         Quantity = quantity;
+        Effects = effects ?? [];
     }
 
     public Guid ItemId { get; }
     public string Name { get; }
     public string Category { get; }
     public int Quantity { get; }
+    public IReadOnlyList<ItemEffect> Effects { get; }
 }

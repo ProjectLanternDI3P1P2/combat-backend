@@ -65,7 +65,9 @@ public sealed record CombatFighterView(
     bool IsDefending,
     IReadOnlyList<FighterEffect> Effects,
     IReadOnlyList<FighterAbility> Abilities,
-    FighterVisual Visual
+    FighterVisual Visual,
+    FighterWeapon? ActiveWeapon,
+    IReadOnlyList<FighterItem> Items
 )
 {
     public static CombatFighterView From(Fighter fighter) =>
@@ -79,13 +81,19 @@ public sealed record CombatFighterView(
             fighter.MaxHp,
             fighter.CurrentMana,
             fighter.MaxMana,
-            fighter.Stats.Attack,
-            fighter.Stats.Defense,
+            fighter.EffectiveStat(ItemEffectKind.BuffAttack, fighter.Stats.Attack),
+            fighter.EffectiveStat(ItemEffectKind.BuffDefense, fighter.Stats.Defense),
             fighter.Stats.Speed,
             fighter.State,
             fighter.IsDefending,
             fighter.Effects,
             fighter.Abilities,
-            fighter.Visual
+            fighter.Visual,
+            fighter.InitialState.ActiveWeapon,
+            [
+                .. fighter.Items.Where(item =>
+                    item.Effects.Count > 0 && item.Effects.All(effect => effect.IsSupported)
+                ),
+            ]
         );
 }
