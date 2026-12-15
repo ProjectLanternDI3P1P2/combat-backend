@@ -37,10 +37,7 @@ public static class ExternalServicesRegistration
         }
 
         services.AddGrpcClient<Reward.Contracts.V1.RewardCombatService.RewardCombatServiceClient>(
-            options =>
-                options.Address = new Uri(
-                    configuration["Grpc:Rewards:Address"] ?? "http://reward:8081"
-                )
+            options => options.Address = configuration.GetValue<Uri>("Grpc:Rewards:Address")
         );
         if (rewardsOptions.IsMockFallbackEnabled)
         {
