@@ -115,6 +115,11 @@ sequenceDiagram
 
 Dungeon et Combat ont un replica chacun dans le MVP. Aucun backplane SignalR Redis n'est actif, mais les groupes existent déjà afin de l'ajouter plus tard sans changer le protocole frontend.
 
+Dungeon, Player et Combat partagent un backplane Redis avec un préfixe de canaux
+distinct pour chaque service. Les messages SignalR d'un groupe atteignent les
+clients connectés à chaque réplique du service qui possède le groupe. Traefik
+envoie la négociation et l'ouverture du WebSocket vers le même pod.
+
 ## 4. Échanges gRPC synchrones
 
 Les contrats gRPC sont des packages NuGet Protobuf versionnés et possédés par leur producteur. Chaque appel transporte la corrélation, a une deadline et ne peut être retry qu'avec la même clé d'idempotence lorsque cela est sûr.
@@ -321,5 +326,4 @@ lecture.
 
 ## 8. Non mis en place à l'initialisation
 
-- Pas de backplane Redis ni de Hub Dungeon/Combat multi-replica initialement.
 - Aucun join d'un `DungeonRun` actif et aucun abandon individuel.
