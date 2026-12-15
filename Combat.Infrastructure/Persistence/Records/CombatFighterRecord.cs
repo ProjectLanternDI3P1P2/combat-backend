@@ -37,5 +37,6 @@ public sealed class CombatFighterRecord
     public string ItemsJson { get; set; } = "[]";
     public string EffectsJson { get; set; } = "[]";
     public bool IsDefending { get; set; }
+    public string? ActiveWeaponJson { get; set; }
     public string VisualJson { get; set; } = "{}";
 }

@@ -60,7 +60,7 @@ public sealed class CreateCombatCommandHandler(
         List<Fighter> fighters = [];
         foreach (EncounterParticipant participant in request.Participants)
         {
-            fighters.Add(await InitializeHeroAsync(participant, cancellationToken));
+            fighters.Add(await InitializeHeroAsync(participant, request.RunId, cancellationToken));
         }
 
         fighters.AddRange(await CreateMonstersAsync(request, cancellationToken));
@@ -148,6 +148,7 @@ public sealed class CreateCombatCommandHandler(
 
     private async Task<Fighter> InitializeHeroAsync(
         EncounterParticipant participant,
+        Guid runId,
         CancellationToken cancellationToken
     )
     {
@@ -155,6 +156,7 @@ public sealed class CreateCombatCommandHandler(
         {
             return await heroFighterInitializer.InitializeAsync(
                 participant.HeroId,
+                runId,
                 participant.CurrentHp,
                 participant.CurrentMana,
                 cancellationToken

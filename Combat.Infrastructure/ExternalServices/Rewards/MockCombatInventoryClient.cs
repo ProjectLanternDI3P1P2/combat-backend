@@ -9,6 +9,7 @@ public sealed class MockCombatInventoryClient(ILogger logger) : ICombatInventory
 {
     public Task<CombatInventorySnapshot> GetCombatInventorySnapshotAsync(
         Guid heroId,
+        Guid runId,
         CancellationToken cancellationToken
     )
     {

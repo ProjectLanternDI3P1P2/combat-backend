@@ -9,7 +9,8 @@ public sealed record FighterEffect
         Guid effectId,
         string name,
         FighterEffectKind kind,
-        int? remainingTurns = null
+        int? remainingTurns = null,
+        ItemEffect? itemEffect = null
     )
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -26,6 +27,7 @@ public sealed record FighterEffect
         Name = name;
         Kind = kind;
         RemainingTurns = remainingTurns;
+        ItemEffect = itemEffect;
     }
 
     public Guid EffectId { get; }
@@ -33,5 +35,6 @@ public sealed record FighterEffect
     public FighterEffectKind Kind { get; }
 
     /// <summary>Null for an effect with no intrinsic duration.</summary>
-    public int? RemainingTurns { get; }
+    public int? RemainingTurns { get; init; }
+    public ItemEffect? ItemEffect { get; }
 }

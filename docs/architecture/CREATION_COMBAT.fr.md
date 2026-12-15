@@ -21,8 +21,7 @@ additive, ADR-GLOB-007) :
 Les mobs Dungeon (`zombie`, `bat`, `goblin`, `mage`) ne décrivent **qu'un
 déplacement**. Combat choisit le monstre : une `MonsterDefinition` de la classe
 `Ordinary` (ou `Boss`), tirée de façon **déterministe** à partir de
-`element_id`. Le même mob devient donc toujours le même monstre, même après une
-fuite.
+`element_id`. Le même mob devient donc toujours le même monstre.
 
 Réponse : `combat_id`, `run_id`, le statut (`active` / `finished`) et l'état de
 combat initial de chaque participant (avec `class_code`, `sprite_key`,
@@ -49,12 +48,15 @@ combat initial de chaque participant (avec `class_code`, `sprite_key`,
 
 Le gameplay passe par SignalR `/hubs/combats` (ADR-GLOB-010) :
 `JoinCombat { combatId }`, `SubmitAction { commandId, combatId, actorId, type,
-targetId?, abilityCode? }` (`attack`, `ability`, `defend`, `flee`, `pass`),
+targetId?, abilityCode? }` (`attack`, `ability`, `defend`, `pass`),
 `PassTurn`, événement `CombatStateChanged`. Chaque appel répond un
 `CombatCommandResult` (`accepted`, `error`, `snapshot`, `events` de la commande).
+Chaque participant du snapshot porte ses effets actifs, `effects[] { id, name, kind,
+remainingTurns? }` (`Buff`, `Debuff`, `StatusEffect`).
 Le moteur reprend les règles de la boucle de combat : initiative par vitesse,
 une action par tour, tours des monstres joués par le serveur, esquive,
-critique (10 %, x1,5), défense (-50 %), fuite (60 %, interdite contre un boss).
+critique (10 %, x1,5), défense (-50 %). Il n'y a pas de fuite : un combat se termine par une victoire
+ou une défaite, et une demande de fuite est refusée sans rien modifier.
 Le timer est **paresseux** : un tour dont l'échéance est passée est passé au
 prochain `JoinCombat` ou à la prochaine commande. `GET /api/v1/combats/{id}`
 donne une lecture seule.

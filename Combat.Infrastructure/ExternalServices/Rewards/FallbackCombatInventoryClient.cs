@@ -14,14 +14,27 @@ public sealed class FallbackCombatInventoryClient(
     ILogger logger
 ) : ICombatInventoryClient
 {
+    public Task<int> ConsumeAsync(
+        Guid heroId,
+        Guid runId,
+        Guid itemId,
+        Guid commandId,
+        CancellationToken cancellationToken
+    ) => realClient.ConsumeAsync(heroId, runId, itemId, commandId, cancellationToken);
+
     public async Task<CombatInventorySnapshot> GetCombatInventorySnapshotAsync(
         Guid heroId,
+        Guid runId,
         CancellationToken cancellationToken
     )
     {
         try
         {
-            return await realClient.GetCombatInventorySnapshotAsync(heroId, cancellationToken);
+            return await realClient.GetCombatInventorySnapshotAsync(
+                heroId,
+                runId,
+                cancellationToken
+            );
         }
         catch (ExternalServiceUnavailableException exception)
             when (options.Value.IsMockFallbackEnabled)
@@ -32,7 +45,11 @@ public sealed class FallbackCombatInventoryClient(
                 heroId
             );
 
-            return await mockClient.GetCombatInventorySnapshotAsync(heroId, cancellationToken);
+            return await mockClient.GetCombatInventorySnapshotAsync(
+                heroId,
+                runId,
+                cancellationToken
+            );
         }
     }
 }

@@ -17,7 +17,8 @@ public sealed class SubmitCombatActionCommandHandler(
     ICombatInstanceRepository repository,
     IDice dice,
     IClock clock,
-    ILogger logger
+    ILogger logger,
+    Combat.Application.Ports.ICombatInventoryClient inventory
 ) : IRequestHandler<SubmitCombatActionCommand, CombatActionResult>
 {
     public async Task<CombatActionResult> Handle(
@@ -56,13 +57,26 @@ public sealed class SubmitCombatActionCommandHandler(
             request.ActorId,
             request.Type,
             request.TargetId,
-            request.AbilityCode
+            request.AbilityCode,
+            request.ItemId
         );
 
         IReadOnlyList<FightEvent> events;
         try
         {
-            events = combat.Submit(action, dice, now);
+            int? remainingQuantity = null;
+            if (!isReplay && action.Type == Combat.Domain.Enums.FightActionType.Item)
+            {
+                Fighter actor = combat.ValidateConsumableUse(action, now);
+                remainingQuantity = await inventory.ConsumeAsync(
+                    actor.ExternalId,
+                    combat.RunId,
+                    action.ItemId!.Value,
+                    action.CommandId,
+                    cancellationToken
+                );
+            }
+            events = combat.Submit(action, dice, now, remainingQuantity);
         }
         catch (FightRuleViolationException exception)
         {

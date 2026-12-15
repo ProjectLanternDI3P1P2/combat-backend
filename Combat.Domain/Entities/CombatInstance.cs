@@ -15,7 +15,7 @@ namespace Combat.Domain.Entities;
 /// - one action per turn; a refused attempt changes nothing and keeps the turn;
 /// - monsters play on their own, right after a hero's action, until a hero must act;
 /// - a hero's turn has a server deadline; once it is past, the turn is passed;
-/// - the combat ends when one side is knocked out, or when the party flees.
+/// - the combat ends when one side is knocked out: victory or defeat, there is no way out.
 /// </summary>
 public sealed class CombatInstance
 {
@@ -25,7 +25,6 @@ public sealed class CombatInstance
     /// <summary>Defense that halves the damage of an attack: damage x 50 / (50 + defense).</summary>
     private const int DefenseScale = 50;
 
-    private const int FleeChancePercent = 60;
     private const int CriticalChancePercent = 10;
     private const int CriticalDamagePercent = 150;
 
@@ -122,7 +121,6 @@ public sealed class CombatInstance
     public IReadOnlyDictionary<Guid, ProcessedCommand> ProcessedCommands => _processedCommands;
 
     public bool IsOver => Status == CombatStatus.Completed;
-    public bool CanFlee => EncounterType != EncounterType.Boss;
     public bool IsResultReportPending => IsOver && ResultReportedAt is null;
 
     public static CombatInstance Create(
@@ -280,7 +278,12 @@ public sealed class CombatInstance
     /// <summary>Resolves a hero's action, then the monsters' turns that follow it.</summary>
     /// <returns>The events produced, in order. A replayed command returns the same events.</returns>
     /// <exception cref="FightRuleViolationException">The attempt is refused; nothing changed.</exception>
-    public IReadOnlyList<FightEvent> Submit(FightAction action, IDice dice, DateTimeOffset now)
+    public IReadOnlyList<FightEvent> Submit(
+        FightAction action,
+        IDice dice,
+        DateTimeOffset now,
+        int? remainingQuantity = null
+    )
     {
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(dice);
@@ -298,7 +301,49 @@ public sealed class CombatInstance
         Fighter actor = Validate(action);
         List<FightEvent> produced = [];
 
-        Resolve(actor, action, produced, dice);
+        if (action.Type == FightActionType.Item)
+        {
+            var item = actor.FindItem(action.ItemId!.Value)!;
+            var target = actor;
+            actor.ConsumeItem(
+                item.ItemId,
+                remainingQuantity ?? throw Refuse("Rewards must confirm consumption.")
+            );
+            Record(produced, FightEventType.ItemUsed, actor, target, label: item.Name);
+            foreach (ItemEffect effect in item.Effects)
+            {
+                switch (effect.Kind)
+                {
+                    case ItemEffectKind.RestoreHp:
+                        Record(
+                            produced,
+                            FightEventType.Healed,
+                            actor,
+                            target,
+                            target.Heal(effect.Amount(target.MaxHp)),
+                            item.Name
+                        );
+                        break;
+                    case ItemEffectKind.RestoreMana:
+                        Record(
+                            produced,
+                            FightEventType.ManaRestored,
+                            actor,
+                            target,
+                            target.RestoreMana(effect.Amount(target.MaxMana)),
+                            item.Name
+                        );
+                        break;
+                    default:
+                        target.AddItemEffect(item.Name, effect);
+                        break;
+                }
+            }
+        }
+        else
+        {
+            Resolve(actor, action, produced, dice);
+        }
         if (!IsOver)
         {
             AdvanceTurn(produced, dice, now);
@@ -344,6 +389,16 @@ public sealed class CombatInstance
             )
             .ToList();
 
+    public Fighter ValidateConsumableUse(FightAction action, DateTimeOffset now)
+    {
+        if (TurnDeadline is { } deadline && deadline <= now)
+        {
+            throw Refuse("the turn is over: its deadline has passed.");
+        }
+
+        return Validate(action);
+    }
+
     private Fighter Validate(FightAction action)
     {
         if (IsOver)
@@ -388,11 +443,23 @@ public sealed class CombatInstance
 
                 break;
             case FightActionType.Item:
-                throw Refuse("items are not available in combat yet.");
-            case FightActionType.Flee when !CanFlee:
-                throw Refuse("there is no running away from a boss.");
+                if (
+                    action.ItemId is not { } itemId
+                    || actor.FindItem(itemId) is not { Quantity: > 0 } item
+                    || item.Effects.Count == 0
+                    || item.Effects.Any(effect => !effect.IsSupported)
+                )
+                {
+                    throw Refuse("choose an available consumable with supported effects.");
+                }
+
+                if (action.TargetId is { } targetId && targetId != actor.FighterId)
+                {
+                    throw Refuse("a potion can only be used on yourself.");
+                }
+
+                break;
             case FightActionType.Defend:
-            case FightActionType.Flee:
             case FightActionType.Pass:
                 break;
             default:
@@ -437,20 +504,6 @@ public sealed class CombatInstance
 
             case FightActionType.Pass:
                 Record(produced, FightEventType.Passed, actor, null);
-                break;
-
-            case FightActionType.Flee:
-                if (dice.Chance(FleeChancePercent))
-                {
-                    Result = CombatResult.Fled;
-                    Status = CombatStatus.Completed;
-                    Record(produced, FightEventType.Fled, actor, null);
-                }
-                else
-                {
-                    Record(produced, FightEventType.FleeFailed, actor, null);
-                }
-
                 break;
         }
 
@@ -550,8 +603,8 @@ public sealed class CombatInstance
         }
 
         int damage = CalculateDamage(
-            attacker.Stats.Attack,
-            target.Stats.Defense,
+            attacker.EffectiveStat(ItemEffectKind.BuffAttack, attacker.Stats.Attack),
+            target.EffectiveStat(ItemEffectKind.BuffDefense, target.Stats.Defense),
             powerPercent,
             dice
         );
@@ -588,6 +641,21 @@ public sealed class CombatInstance
 
             if (next.IsHero)
             {
+                foreach (FighterEffect effect in next.TickItemEffects())
+                {
+                    if (effect.ItemEffect is { Kind: ItemEffectKind.RegenHp } regeneration)
+                    {
+                        Record(
+                            produced,
+                            FightEventType.Healed,
+                            next,
+                            next,
+                            next.Heal(regeneration.Amount(next.MaxHp)),
+                            effect.Name
+                        );
+                    }
+                }
+
                 TurnDeadline = now.AddSeconds(Math.Max(1, TurnDurationSeconds));
                 return;
             }
@@ -650,11 +718,6 @@ public sealed class CombatInstance
 
     private void CheckEnd(List<FightEvent> produced)
     {
-        if (Result == CombatResult.Fled)
-        {
-            return;
-        }
-
         if (Standing(FighterType.Monster).Count == 0)
         {
             Result = CombatResult.Victory;

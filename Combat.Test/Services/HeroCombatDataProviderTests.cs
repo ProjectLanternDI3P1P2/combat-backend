@@ -11,6 +11,7 @@ namespace Combat.Test.Services;
 public class HeroCombatDataProviderTests
 {
     private readonly Mock<IHeroSnapshotClient> _heroSnapshotClientMock = new();
+    private readonly Guid _runId = Guid.NewGuid();
     private readonly Mock<ICombatInventoryClient> _combatInventoryClientMock = new();
     private readonly HeroCombatDataProvider _provider;
     private readonly Guid _heroId = Guid.NewGuid();
@@ -36,7 +37,8 @@ public class HeroCombatDataProviderTests
         // Act
         HeroCombatData result = await _provider.GetAsync(
             _heroId,
-            TestContext.Current.CancellationToken
+            TestContext.Current.CancellationToken,
+            _runId
         );
 
         // Assert
@@ -58,7 +60,8 @@ public class HeroCombatDataProviderTests
         SetupInventory(CreateInventory(_heroId));
 
         // Act
-        Func<Task> act = () => _provider.GetAsync(_heroId, TestContext.Current.CancellationToken);
+        Func<Task> act = () =>
+            _provider.GetAsync(_heroId, TestContext.Current.CancellationToken, _runId);
 
         // Assert
         await act.Should().ThrowAsync<HeroNotFoundException>().WithMessage($"*{_heroId}*");
@@ -76,7 +79,8 @@ public class HeroCombatDataProviderTests
         SetupInventory(CreateInventory(_heroId));
 
         // Act
-        Func<Task> act = () => _provider.GetAsync(_heroId, TestContext.Current.CancellationToken);
+        Func<Task> act = () =>
+            _provider.GetAsync(_heroId, TestContext.Current.CancellationToken, _runId);
 
         // Assert
         (await act.Should().ThrowAsync<ExternalServiceUnavailableException>())
@@ -91,17 +95,52 @@ public class HeroCombatDataProviderTests
         SetupHero(CreateHero(_heroId));
         _combatInventoryClientMock
             .Setup(client =>
-                client.GetCombatInventorySnapshotAsync(_heroId, It.IsAny<CancellationToken>())
+                client.GetCombatInventorySnapshotAsync(
+                    _heroId,
+                    _runId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ThrowsAsync(new ExternalServiceUnavailableException("Rewards"));
 
         // Act
-        Func<Task> act = () => _provider.GetAsync(_heroId, TestContext.Current.CancellationToken);
+        Func<Task> act = () =>
+            _provider.GetAsync(_heroId, TestContext.Current.CancellationToken, _runId);
 
         // Assert
         (await act.Should().ThrowAsync<ExternalServiceUnavailableException>())
             .Which.ServiceName.Should()
             .Be("Rewards");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateFighter_PreservesPlayerSkillsWhenRunManaIsZero(bool hasSkills)
+    {
+        HeroCombatSnapshot hero = CreateHero(_heroId);
+        HeroAbility strike = hero.Abilities.Single() with { Power = 150 };
+        HeroAbility guard = strike with
+        {
+            Code = "guard",
+            Name = "Guard",
+            TargetType = "Self",
+            ManaCost = 0,
+        };
+        SetupHero(hero with { Abilities = hasSkills ? [strike, guard] : [] });
+        SetupInventory(CreateInventory(_heroId));
+
+        HeroCombatData data = await _provider.GetAsync(
+            _heroId,
+            TestContext.Current.CancellationToken,
+            _runId
+        );
+        var fighter = HeroFighterFactory.Create(data, currentMana: 0);
+
+        fighter.CurrentMana.Should().Be(0);
+        fighter
+            .Abilities.Should()
+            .BeEquivalentTo(data.Hero.Abilities, options => options.WithStrictOrdering());
     }
 
     public static TheoryData<HeroCombatSnapshot> InvalidHeroes()
@@ -141,6 +180,22 @@ public class HeroCombatDataProviderTests
             },
             valid with
             {
+                Abilities = [valid.Abilities.First() with { Power = -1 }],
+            },
+            valid with
+            {
+                Abilities = [valid.Abilities.First() with { TargetType = "Unknown" }],
+            },
+            valid with
+            {
+                Abilities = [valid.Abilities.First() with { Code = "" }],
+            },
+            valid with
+            {
+                Abilities = [valid.Abilities.First(), valid.Abilities.First()],
+            },
+            valid with
+            {
                 HeroId = Guid.NewGuid(),
             }
         );
@@ -161,12 +216,17 @@ public class HeroCombatDataProviderTests
             .ReturnsAsync(hero);
         _combatInventoryClientMock
             .Setup(client =>
-                client.GetCombatInventorySnapshotAsync(heroId, It.IsAny<CancellationToken>())
+                client.GetCombatInventorySnapshotAsync(
+                    heroId,
+                    _runId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ReturnsAsync(CreateInventory(heroId));
 
         // Act
-        Func<Task> act = () => _provider.GetAsync(heroId, TestContext.Current.CancellationToken);
+        Func<Task> act = () =>
+            _provider.GetAsync(heroId, TestContext.Current.CancellationToken, _runId);
 
         // Assert
         (await act.Should().ThrowAsync<InvalidHeroCombatDataException>())
@@ -183,7 +243,8 @@ public class HeroCombatDataProviderTests
         SetupInventory(inventory with { Items = [inventory.Items.First() with { Quantity = -1 }] });
 
         // Act
-        Func<Task> act = () => _provider.GetAsync(_heroId, TestContext.Current.CancellationToken);
+        Func<Task> act = () =>
+            _provider.GetAsync(_heroId, TestContext.Current.CancellationToken, _runId);
 
         // Assert
         await act.Should().ThrowAsync<InvalidHeroCombatDataException>();
@@ -199,7 +260,8 @@ public class HeroCombatDataProviderTests
         // Act
         HeroCombatData result = await _provider.GetAsync(
             _heroId,
-            TestContext.Current.CancellationToken
+            TestContext.Current.CancellationToken,
+            _runId
         );
 
         // Assert
@@ -216,7 +278,11 @@ public class HeroCombatDataProviderTests
     private void SetupInventory(CombatInventorySnapshot inventory) =>
         _combatInventoryClientMock
             .Setup(client =>
-                client.GetCombatInventorySnapshotAsync(_heroId, It.IsAny<CancellationToken>())
+                client.GetCombatInventorySnapshotAsync(
+                    _heroId,
+                    _runId,
+                    It.IsAny<CancellationToken>()
+                )
             )
             .ReturnsAsync(inventory);
 
