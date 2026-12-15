@@ -6,7 +6,7 @@ namespace Combat.Presentation.Hubs;
 
 public sealed record JoinCombatRequest(Guid CombatId);
 
-/// <param name="Type">"attack", "ability", "defend", "flee" or "pass".</param>
+/// <param name="Type">"attack", "ability", "defend" or "pass". There is no way to flee.</param>
 /// <param name="AbilityCode">Code of the ability, for "ability".</param>
 public sealed record SubmitActionRequest(
     Guid CommandId,
@@ -59,7 +59,6 @@ public sealed record CombatSnapshotDto(
     string Trigger,
     string Status,
     string? Result,
-    bool CanFlee,
     int Floor,
     CombatTurnDto? Turn,
     IReadOnlyList<Guid> UpcomingTurns,
@@ -83,7 +82,6 @@ public sealed record CombatSnapshotDto(
                 CombatResult.Fled => "fled",
                 _ => null,
             },
-            view.CanFlee,
             view.Floor,
             view.ActiveFighterId is { } actorId
                 ? new CombatTurnDto(
