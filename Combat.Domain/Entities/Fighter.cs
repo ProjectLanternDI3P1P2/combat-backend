@@ -68,7 +68,7 @@ public sealed class Fighter
     public bool IsKnockedOut => State == FighterState.KnockedOut;
 
     /// <summary>Codes a client uses to draw the fighter.</summary>
-    public FighterVisual Visual { get; private init; }
+    public FighterVisual Visual { get; private init; } = null!; // Always set by the factories.
 
     /// <summary>Halves the damage taken until the fighter's next turn.</summary>
     public bool IsDefending { get; private set; }
@@ -84,14 +84,7 @@ public sealed class Fighter
         FighterVisual? visual = null
     )
     {
-        return new Fighter(
-            Guid.NewGuid(),
-            FighterType.Hero,
-            heroId,
-            name,
-            level,
-            initialState
-        )
+        return new Fighter(Guid.NewGuid(), FighterType.Hero, heroId, name, level, initialState)
         {
             IsFromMockedData = isFromMockedData,
             Visual = visual ?? new FighterVisual(FighterVisual.HeroKind),
@@ -133,7 +126,8 @@ public sealed class Fighter
         if (snapshot.CurrentHp > snapshot.InitialState.MaxHp)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(snapshot.CurrentHp),
+                nameof(snapshot),
+                snapshot.CurrentHp,
                 "Current HP cannot be greater than the maximum HP."
             );
         }
@@ -141,7 +135,8 @@ public sealed class Fighter
         if (snapshot.CurrentMana > snapshot.InitialState.MaxMana)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(snapshot.CurrentMana),
+                nameof(snapshot),
+                snapshot.CurrentMana,
                 "Current mana cannot be greater than the maximum mana."
             );
         }
@@ -156,10 +151,11 @@ public sealed class Fighter
         )
         {
             IsFromMockedData = snapshot.IsFromMockedData,
-            Visual =
-                snapshot.Visual
+            Visual = snapshot.Visual
                 ?? new FighterVisual(
-                    snapshot.Type == FighterType.Hero ? FighterVisual.HeroKind : FighterVisual.MonsterKind
+                    snapshot.Type == FighterType.Hero
+                        ? FighterVisual.HeroKind
+                        : FighterVisual.MonsterKind
                 ),
             CurrentHp = snapshot.CurrentHp,
             CurrentMana = snapshot.CurrentMana,
