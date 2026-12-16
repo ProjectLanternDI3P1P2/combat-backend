@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.5.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.4.0...v1.5.0) (2026-12-16)
+
+
+### Added
+
+* **combat:** compute the effective hero stats from the equipment ([04dcfd7](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/04dcfd7171c36c6fa702800346c94dc7176d8a25))
+* **combat:** synchronise the initial hero state in the combat room ([97aea83](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/97aea83407021370c817a4b19d421183fef66aaf))
+
+
+### Fixed
+
+* **combat:** reconcile hero stats with fighter initialization on dev ([e18e8fc](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/e18e8fcce9cf6b44fec8d8660867a2c4431d9c58))
+* **domain:** report the snapshot as the invalid argument and initialize Visual ([954c2cf](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/954c2cfd1f7f3decf0a73c1344fc850e615382b9))
+* drop the hard-coded RabbitMQ password from appsettings ([2409642](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/24096428bfaea8f4f61357ed925564f91b71f9cb))
+* resolve SonarCloud new-code issues ([9b7963a](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/9b7963a970952cafdd6bc7453b939b955c506a2f))
+
+
+### Performance
+
+* **infrastructure:** guard the publish log with IsEnabled ([459fe18](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/459fe1815143dc273a1dc81ce0d8f346d0652b0a))
+
+
+### Changed
+
+* **application:** log hero data failures from filters and split validation ([5016c49](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5016c4978e18a94418669e1ffdf62a773dc6926a))
+* **application:** log hero initialization failures from an exception filter ([11e0129](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/11e0129dccf69040ecc90d7991b90e5da52af644))
+* **domain:** make DamageCalculator static ([a49b978](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/a49b978c14fa3c64215db2e910f71e74e1aadd6b))
+* **domain:** move optional FighterInitialState values to init properties ([12af016](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/12af016af9de9a08dc130cb83782afc6db453a33))
+* **domain:** rehydrate a fighter from a FighterSnapshot ([b4a3f34](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/b4a3f344698d7e9f1f240424bc7cebd1aa37d8ca))
+* **domain:** set Fighter mock flag and visual through initializers ([30fbac9](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/30fbac90924a02fa6e1099dca9f2a980685005c9))
+* **domain:** shrink CombatInstance constructor and justify factory parameter lists ([d13edad](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/d13edadeaa768f015d73996da4ef8dc9c8a89238))
+* **infrastructure:** extract hero appearance mapping from nested ternary ([5f36f91](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5f36f9122b391d033eb3774e1592065ae6b2b554))
+* **presentation:** drop unused JSON options and name the problem+json constant ([f4065fe](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/f4065fec0ec707f8c40b664c1f58d9b79b772802))
+
 ## [1.4.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.3.0...v1.4.0) (2026-12-15)
 
 
