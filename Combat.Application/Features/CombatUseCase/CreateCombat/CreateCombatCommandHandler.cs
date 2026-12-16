@@ -176,8 +176,7 @@ public sealed class CreateCombatCommandHandler(
                 cancellationToken
             );
         }
-        catch (Exception exception)
-            when (LogInitializationFailure(exception, participant.HeroId))
+        catch (Exception exception) when (LogInitializationFailure(exception, participant.HeroId))
         {
             throw; // Never reached: the filter only logs, the exception keeps propagating.
         }
