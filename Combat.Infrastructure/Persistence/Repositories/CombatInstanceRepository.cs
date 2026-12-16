@@ -136,12 +136,14 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             record.InitialMaxMana,
             new FighterStats(record.InitialAttack, record.InitialDefense, record.InitialSpeed),
             Deserialize<FighterAbility>(record.AbilitiesJson),
-            Deserialize<FighterItem>(record.ItemsJson),
-            Deserialize<FighterEffect>(record.EffectsJson),
-            record.ActiveWeaponJson is null
+            Deserialize<FighterItem>(record.ItemsJson)
+        )
+        {
+            Effects = Deserialize<FighterEffect>(record.EffectsJson),
+            ActiveWeapon = record.ActiveWeaponJson is null
                 ? null
-                : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions)
-        );
+                : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions),
+        };
 
         return Fighter.Rehydrate(
             record.FighterId,
