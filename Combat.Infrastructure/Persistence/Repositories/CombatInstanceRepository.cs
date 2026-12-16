@@ -143,6 +143,8 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             ActiveWeapon = record.ActiveWeaponJson is null
                 ? null
                 : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions),
+            BaseStats = new FighterStats(record.BaseAttack, record.BaseDefense, record.BaseSpeed),
+            StatModifiers = Deserialize<StatModifier>(record.StatModifiersJson),
         };
 
         return Fighter.Rehydrate(
@@ -202,6 +204,13 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 InitialAttack = fighter.InitialState.Stats.Attack,
                 InitialDefense = fighter.InitialState.Stats.Defense,
                 InitialSpeed = fighter.InitialState.Stats.Speed,
+                BaseAttack = fighter.InitialState.BaseStats.Attack,
+                BaseDefense = fighter.InitialState.BaseStats.Defense,
+                BaseSpeed = fighter.InitialState.BaseStats.Speed,
+                StatModifiersJson = JsonSerializer.Serialize(
+                    fighter.InitialState.StatModifiers,
+                    JsonOptions
+                ),
                 AbilitiesJson = JsonSerializer.Serialize(fighter.Abilities, JsonOptions),
                 ActiveWeaponJson = fighter.InitialState.ActiveWeapon is null
                     ? null

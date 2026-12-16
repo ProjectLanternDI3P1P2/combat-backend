@@ -31,6 +31,7 @@ public sealed class CombatHubTests : IDisposable
     private readonly Mock<IGroupManager> _groups = new();
     private readonly Mock<IHubCallerClients<ICombatClient>> _clients = new();
     private readonly Mock<ICombatClient> _group = new();
+    private readonly Mock<ICombatClient> _others = new();
     private readonly CombatView _view = ActiveCombat();
     private readonly CombatHub _hub;
 
@@ -43,6 +44,9 @@ public sealed class CombatHubTests : IDisposable
         _clients
             .Setup(clients => clients.Group(CombatHub.GroupName(_view.CombatId)))
             .Returns(_group.Object);
+        _clients
+            .Setup(clients => clients.OthersInGroup(CombatHub.GroupName(_view.CombatId)))
+            .Returns(_others.Object);
 
         _hub = new CombatHub(_mediator.Object, _reporter.Object, Logger.None)
         {
@@ -118,6 +122,17 @@ public sealed class CombatHubTests : IDisposable
         _reporter.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task JoinCombat_SendsTheSameStateToTheOthersInTheRoom()
+    {
+        SetupJoin(_view);
+
+        CombatCommandResult result = await _hub.JoinCombat(new JoinCombatRequest(_view.CombatId));
+
+        _others.Verify(others => others.CombatStateChanged(result.Snapshot!), Times.Once);
+        _group.VerifyNoOtherCalls();
+    }
+
     [Theory]
     [InlineData(CombatResult.Victory, "victory")]
     [InlineData(CombatResult.Defeat, "defeat")]
@@ -170,6 +185,7 @@ public sealed class CombatHubTests : IDisposable
         result.Error!.Code.Should().Be(expectedCode);
         result.Error.Message.Should().NotContain("secret detail");
         _groups.VerifyNoOtherCalls();
+        _others.VerifyNoOtherCalls();
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using Combat.Application.Exceptions;
 using Combat.Application.Features.CombatUseCase.CreateCombat;
 using Combat.Application.Models;
+using Combat.Application.Models.HeroCombat;
 using Combat.Application.Services;
 using Combat.Domain.Entities;
 using Combat.Domain.Enums;
@@ -174,6 +175,34 @@ public sealed class CreateCombatCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_EquippedHero_FightsWithTheStatsOfItsEquipment()
+    {
+        _heroFighterInitializer
+            .Setup(initializer =>
+                initializer.InitializeAsync(
+                    It.IsAny<Guid>(),
+                    It.IsAny<Guid>(),
+                    It.IsAny<int?>(),
+                    It.IsAny<int?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                (Guid heroId, Guid _, int? _, int? _, CancellationToken _) =>
+                    EquippedHeroFighter(heroId)
+            );
+
+        CreateCombatResult result = await _handler.Handle(
+            Command(monsters: 1),
+            TestContext.Current.CancellationToken
+        );
+
+        // Attack: (18 + 20 + 3) x 1.10 = 45.1. Defense: 12 + 4. Speed: 6 - 2.
+        CombatParticipantResult hero = result.Participants.Single(p => p.Type == FighterType.Hero);
+        (hero.Attack, hero.Defense, hero.Speed).Should().Be((45, 16, 4));
+    }
+
+    [Fact]
     public async Task Handle_ReplayedCommand_ReturnsTheExistingCombat()
     {
         CreateCombatCommand command = Command(monsters: 2);
@@ -314,6 +343,53 @@ public sealed class CreateCombatCommandHandlerTests
             ),
             isFromMockedData: false,
             FighterVisual.Hero("warrior", 1, "bob1", 1)
+        );
+
+    private static Fighter EquippedHeroFighter(Guid heroId) =>
+        HeroFighterFactory.Create(
+            new HeroCombatData
+            {
+                Hero = new HeroCombatSnapshot
+                {
+                    HeroId = heroId,
+                    Name = "Aldric",
+                    Level = 3,
+                    CurrentHp = 120,
+                    MaxHp = 120,
+                    CurrentMana = 20,
+                    MaxMana = 20,
+                    Stats = new HeroCombatStats
+                    {
+                        Attack = 18,
+                        Defense = 12,
+                        Speed = 6,
+                    },
+                    Abilities = [],
+                },
+                Inventory = new CombatInventorySnapshot
+                {
+                    HeroId = heroId,
+                    Items = [],
+                    ActiveWeapon = new FighterWeapon(Guid.NewGuid(), null, "Sword", 20),
+                    StatModifiers =
+                    [
+                        new StatModifier(FighterStat.Attack, false, 3, StatModifierSource.Weapon),
+                        new StatModifier(FighterStat.Attack, true, 10, StatModifierSource.Weapon),
+                        new StatModifier(
+                            FighterStat.Defense,
+                            false,
+                            4,
+                            StatModifierSource.Equipment
+                        ),
+                        new StatModifier(
+                            FighterStat.Speed,
+                            false,
+                            -2,
+                            StatModifierSource.Equipment
+                        ),
+                    ],
+                },
+            }
         );
 
     private sealed class FixedClock : IClock

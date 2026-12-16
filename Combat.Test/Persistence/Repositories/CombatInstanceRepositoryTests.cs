@@ -68,6 +68,30 @@ public sealed class CombatInstanceRepositoryTests
     }
 
     [Fact]
+    public async Task GetByIdAsync_EquippedHero_KeepsTheBaseStatsAndTheModifiers()
+    {
+        await using CombatDbContext context = CreateInMemoryDbContext();
+        var repository = new CombatInstanceRepository(context);
+        CombatInstance combat = CreateCombat();
+        await repository.AddAsync(combat, TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        CombatInstance? result = await repository.GetByIdAsync(
+            combat.CombatId,
+            TestContext.Current.CancellationToken
+        );
+
+        Fighter hero = result!.Fighters.Single(fighter => fighter.Type == FighterType.Hero);
+        hero.Stats.Should().Be(new FighterStats(10, 5, 8));
+        hero.InitialState.BaseStats.Should().Be(new FighterStats(7, 4, 9));
+        hero.InitialState.StatModifiers.Should()
+            .Equal(
+                new StatModifier(FighterStat.Attack, false, 3, StatModifierSource.Weapon),
+                new StatModifier(FighterStat.Speed, true, -10.5, StatModifierSource.Equipment)
+            );
+    }
+
+    [Fact]
     public async Task GetByEncounterIdAsync_ExistingCombat_ReturnsIt()
     {
         await using CombatDbContext context = CreateInMemoryDbContext();
@@ -120,6 +144,12 @@ public sealed class CombatInstanceRepositoryTests
         )
         {
             ActiveWeapon = new FighterWeapon(Guid.NewGuid(), null, "Sword", 20),
+            BaseStats = new FighterStats(7, 4, 9),
+            StatModifiers =
+            [
+                new StatModifier(FighterStat.Attack, false, 3, StatModifierSource.Weapon),
+                new StatModifier(FighterStat.Speed, true, -10.5, StatModifierSource.Equipment),
+            ],
         };
         var monsterState = new FighterInitialState(
             currentHp: 20,

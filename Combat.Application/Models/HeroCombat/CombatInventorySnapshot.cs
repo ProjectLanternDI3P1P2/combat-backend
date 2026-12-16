@@ -4,6 +4,9 @@ namespace Combat.Application.Models.HeroCombat;
 public sealed record CombatInventorySnapshot
 {
     public Combat.Domain.ValueObjects.FighterWeapon? ActiveWeapon { get; init; }
+
+    /// <summary>Modifiers of every equipped item, the active weapon included.</summary>
+    public IReadOnlyList<Combat.Domain.ValueObjects.StatModifier> StatModifiers { get; init; } = [];
     public required Guid HeroId { get; init; }
     public required IReadOnlyCollection<CombatInventoryItem> Items { get; init; }
 
