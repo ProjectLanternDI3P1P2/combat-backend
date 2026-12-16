@@ -28,6 +28,42 @@ public sealed class CombatFighterDtoTests
     public void From_FighterWithoutEffect_SendsAnEmptyList() =>
         CombatFighterDto.From(CombatFighterView.From(Hero())).Effects.Should().BeEmpty();
 
+    [Fact]
+    public void From_EquippedHero_SendsTheBaseStatsAndTheBonusesNextToTheEffectiveStats()
+    {
+        var state = new FighterInitialState(60, 60, 10, 10, new FighterStats(45, 5, 4), [], [])
+        {
+            BaseStats = new FighterStats(18, 5, 6),
+            StatModifiers =
+            [
+                new StatModifier(FighterStat.Attack, false, 23, StatModifierSource.Weapon),
+                new StatModifier(FighterStat.Attack, true, 10, StatModifierSource.Weapon),
+                new StatModifier(FighterStat.Speed, false, -2, StatModifierSource.Equipment),
+            ],
+        };
+        Fighter hero = Fighter.CreateHero(Guid.NewGuid(), "Aldric", 1, state, false);
+
+        CombatFighterDto dto = CombatFighterDto.From(CombatFighterView.From(hero));
+
+        (dto.Attack, dto.Defense, dto.Speed).Should().Be((45, 5, 4));
+        dto.BaseStats.Should().Be(new CombatStatsDto(18, 5, 6));
+        dto.Bonuses.Should()
+            .Equal(
+                new CombatBonusDto("Weapon", "Attack", "Flat", 23),
+                new CombatBonusDto("Weapon", "Attack", "Percent", 10),
+                new CombatBonusDto("Equipment", "Speed", "Flat", -2)
+            );
+    }
+
+    [Fact]
+    public void From_FighterWithoutBonus_SendsItsStatsAsBaseStats()
+    {
+        CombatFighterDto dto = CombatFighterDto.From(CombatFighterView.From(Hero()));
+
+        dto.BaseStats.Should().Be(new CombatStatsDto(10, 5, 8));
+        dto.Bonuses.Should().BeEmpty();
+    }
+
     private static Fighter Hero(params FighterEffect[] effects) =>
         Fighter.CreateHero(
             Guid.NewGuid(),

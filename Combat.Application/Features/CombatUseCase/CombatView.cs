@@ -65,7 +65,9 @@ public sealed record CombatFighterView(
     IReadOnlyList<FighterAbility> Abilities,
     FighterVisual Visual,
     FighterWeapon? ActiveWeapon,
-    IReadOnlyList<FighterItem> Items
+    IReadOnlyList<FighterItem> Items,
+    FighterStats BaseStats,
+    IReadOnlyList<StatModifier> StatModifiers
 )
 {
     public static CombatFighterView From(Fighter fighter) =>
@@ -92,6 +94,8 @@ public sealed record CombatFighterView(
                 .. fighter.Items.Where(item =>
                     item.Effects.Count > 0 && item.Effects.All(effect => effect.IsSupported)
                 ),
-            ]
+            ],
+            fighter.InitialState.BaseStats,
+            fighter.InitialState.StatModifiers
         );
 }
