@@ -423,10 +423,9 @@ public sealed class CombatInstance
                 RequireTarget(action.TargetId, FighterType.Monster);
                 break;
             case FightActionType.Ability:
-                FighterAbility ability =
-                    actor.Abilities.FirstOrDefault(a =>
-                        string.Equals(a.Code, action.AbilityCode, StringComparison.Ordinal)
-                    ) ?? throw Refuse("this hero does not know that ability.");
+                FighterAbility ability = actor.Abilities.FirstOrDefault(a =>
+                    string.Equals(a.Code, action.AbilityCode, StringComparison.Ordinal)
+                ) ?? throw Refuse("this hero does not know that ability.");
                 if (ability.ManaCost > actor.CurrentMana)
                 {
                     throw Refuse($"not enough mana for {ability.Name}.");

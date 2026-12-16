@@ -65,10 +65,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
 
     public async Task UpdateAsync(CombatInstance combat, CancellationToken cancellationToken)
     {
-        CombatInstanceRecord record =
-            dbContext.CombatInstances.Local.SingleOrDefault(instance =>
-                instance.CombatId == combat.CombatId
-            )
+        CombatInstanceRecord record = dbContext.CombatInstances.Local.SingleOrDefault(instance =>
+            instance.CombatId == combat.CombatId
+        )
             ?? await dbContext
                 .CombatInstances.Include(instance => instance.Fighters)
                 .SingleAsync(instance => instance.CombatId == combat.CombatId, cancellationToken);
@@ -268,9 +267,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             return [];
         }
 
-        Dictionary<string, ProcessedCommand> stored =
-            JsonSerializer.Deserialize<Dictionary<string, ProcessedCommand>>(json, JsonOptions)
-            ?? [];
+        Dictionary<string, ProcessedCommand> stored = JsonSerializer.Deserialize<
+            Dictionary<string, ProcessedCommand>
+        >(json, JsonOptions) ?? [];
         return stored.ToDictionary(entry => Guid.Parse(entry.Key), entry => entry.Value);
     }
 

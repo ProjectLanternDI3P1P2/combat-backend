@@ -26,8 +26,7 @@ public sealed class CombatResultReporter(
 
     public async Task<bool> ReportAsync(Guid combatId, CancellationToken cancellationToken)
     {
-        CombatInstance combat =
-            await repository.GetByIdAsync(combatId, cancellationToken)
+        CombatInstance combat = await repository.GetByIdAsync(combatId, cancellationToken)
             ?? throw new CombatNotFoundException(combatId);
         if (!combat.IsOver)
         {
