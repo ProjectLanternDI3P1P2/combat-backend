@@ -20,7 +20,10 @@ public interface ICombatInstanceRepository
     /// <summary>Copies the state of a loaded combat onto its stored row (saved by the command).</summary>
     Task UpdateAsync(CombatInstance combat, CancellationToken cancellationToken);
 
-    /// <summary>Finished combats whose result Dungeon has not acknowledged yet, oldest first.</summary>
+    /// <summary>
+    /// Finished combats whose end-of-combat saga still has a step to run (loot to reserve,
+    /// result to report, loot to confirm or release), oldest first.
+    /// </summary>
     Task<IReadOnlyList<Guid>> ListPendingResultReportsAsync(
         int limit,
         CancellationToken cancellationToken

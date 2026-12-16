@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Combat.Domain.Entities;
+using Combat.Domain.Enums;
 using Combat.Domain.Repositories;
 using Combat.Domain.ValueObjects;
 using Combat.Infrastructure.Persistence.Records;
@@ -90,7 +91,16 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
     {
         return await dbContext
             .CombatInstances.AsNoTracking()
-            .Where(instance => instance.EndedAt != null && instance.ResultReportedAt == null)
+            .Where(instance =>
+                instance.EndedAt != null
+                && (
+                    instance.ResultReportedAt == null
+                    || instance.LootStatus == CombatLootStatus.ReservePending
+                    || instance.LootStatus == CombatLootStatus.Reserved
+                    || instance.LootStatus == CombatLootStatus.ConfirmPending
+                    || instance.LootStatus == CombatLootStatus.ReleasePending
+                )
+            )
             .OrderBy(instance => instance.EndedAt)
             .Take(limit)
             .Select(instance => instance.CombatId)
@@ -112,7 +122,8 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             record.EndedAt,
             record.ResultReportedAt,
             Deserialize<FightEvent>(record.EventsJson),
-            DeserializeMap(record.ProcessedCommandsJson)
+            DeserializeMap(record.ProcessedCommandsJson),
+            record.LootStatus
         );
 
         return CombatInstance.Rehydrate(
@@ -227,6 +238,7 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         record.TurnDurationSeconds = combat.TurnDurationSeconds;
         record.EndedAt = combat.EndedAt;
         record.ResultReportedAt = combat.ResultReportedAt;
+        record.LootStatus = combat.LootStatus;
         record.EventsJson = JsonSerializer.Serialize(combat.Events, JsonOptions);
         record.ProcessedCommandsJson = JsonSerializer.Serialize(
             combat.ProcessedCommands.ToDictionary(

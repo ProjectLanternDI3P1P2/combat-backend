@@ -115,6 +115,9 @@ public sealed class CombatInstance
     /// <summary>When Dungeon acknowledged the result; null while the report is pending.</summary>
     public DateTimeOffset? ResultReportedAt { get; private set; }
 
+    /// <summary>Step of the end-of-combat saga that hands out the loot of a won combat.</summary>
+    public CombatLootStatus LootStatus { get; private set; }
+
     public IReadOnlyList<FightEvent> Events => _events;
     public IReadOnlyList<Guid> RoundOrder => _roundOrder;
     public int RoundIndex { get; private set; }
@@ -122,6 +125,18 @@ public sealed class CombatInstance
 
     public bool IsOver => Status == CombatStatus.Completed;
     public bool IsResultReportPending => IsOver && ResultReportedAt is null;
+
+    /// <summary>True while the end-of-combat saga still has a step to run.</summary>
+    public bool IsSettlementPending =>
+        IsOver
+        && (
+            ResultReportedAt is null
+            || LootStatus
+                is CombatLootStatus.ReservePending
+                    or CombatLootStatus.Reserved
+                    or CombatLootStatus.ConfirmPending
+                    or CombatLootStatus.ReleasePending
+        );
 
     public static CombatInstance Create(
         Guid combatId,
@@ -220,6 +235,7 @@ public sealed class CombatInstance
             TurnDurationSeconds = progress.TurnDurationSeconds,
             EndedAt = progress.EndedAt,
             ResultReportedAt = progress.ResultReportedAt,
+            LootStatus = progress.LootStatus,
         };
         combat._events.AddRange(progress.Events);
         combat._roundOrder.AddRange(progress.RoundOrder);
@@ -360,7 +376,10 @@ public sealed class CombatInstance
         return produced;
     }
 
-    /// <summary>Records that Dungeon applied the result. Idempotent.</summary>
+    /// <summary>
+    /// Records that Dungeon applied the result. Reserved loot is then to be confirmed.
+    /// Idempotent.
+    /// </summary>
     public void MarkResultReported(DateTimeOffset now)
     {
         if (!IsOver)
@@ -368,7 +387,80 @@ public sealed class CombatInstance
             throw Refuse("the combat is not over yet.");
         }
 
+        RefuseWhileLootIsNotReserved();
         ResultReportedAt ??= now;
+        if (LootStatus == CombatLootStatus.Reserved)
+        {
+            LootStatus = CombatLootStatus.ConfirmPending;
+        }
+    }
+
+    /// <summary>
+    /// Records that Dungeon refused the result for good. The report is closed and reserved
+    /// loot is to be released (compensation). Idempotent.
+    /// </summary>
+    public void MarkResultRejected(DateTimeOffset now)
+    {
+        if (!IsOver)
+        {
+            throw Refuse("the combat is not over yet.");
+        }
+
+        RefuseWhileLootIsNotReserved();
+        ResultReportedAt ??= now;
+        if (LootStatus == CombatLootStatus.Reserved)
+        {
+            LootStatus = CombatLootStatus.ReleasePending;
+        }
+    }
+
+    /// <summary>Records that Rewards reserved the loot. Idempotent.</summary>
+    public void MarkLootReserved()
+    {
+        if (LootStatus == CombatLootStatus.ReservePending)
+        {
+            LootStatus = CombatLootStatus.Reserved;
+        }
+        else if (LootStatus == CombatLootStatus.None)
+        {
+            throw Refuse("the combat has no loot to reserve.");
+        }
+    }
+
+    /// <summary>Records that Rewards refused the reservation for good: no loot. Idempotent.</summary>
+    public void AbandonLoot()
+    {
+        if (LootStatus == CombatLootStatus.ReservePending)
+        {
+            LootStatus = CombatLootStatus.Abandoned;
+        }
+        else if (LootStatus != CombatLootStatus.Abandoned)
+        {
+            throw Refuse("only loot that is not reserved yet can be abandoned.");
+        }
+    }
+
+    /// <summary>Records that Rewards confirmed or released the loot, as decided. Idempotent.</summary>
+    public void MarkLootSettled()
+    {
+        LootStatus = LootStatus switch
+        {
+            CombatLootStatus.ConfirmPending or CombatLootStatus.Confirmed =>
+                CombatLootStatus.Confirmed,
+            CombatLootStatus.ReleasePending or CombatLootStatus.Released =>
+                CombatLootStatus.Released,
+            _ => throw Refuse("the loot has no settlement to record."),
+        };
+    }
+
+    // The result is reported only once the loot is reserved, so a released reservation can
+    // always be matched with a refused result.
+    private void RefuseWhileLootIsNotReserved()
+    {
+        if (LootStatus == CombatLootStatus.ReservePending)
+        {
+            throw Refuse("the loot must be reserved before the result is reported.");
+        }
     }
 
     /// <summary>attack x power x 50 / (50 + defense), +/- 15%, at least 1.</summary>
@@ -722,6 +814,11 @@ public sealed class CombatInstance
         {
             Result = CombatResult.Victory;
             Status = CombatStatus.Completed;
+            if (RunId != Guid.Empty)
+            {
+                // The end-of-combat saga reserves the loot before reporting the victory.
+                LootStatus = CombatLootStatus.ReservePending;
+            }
             Record(produced, FightEventType.Victory, null, null);
         }
         else if (Standing(FighterType.Hero).Count == 0)
@@ -816,7 +913,8 @@ public sealed record CombatProgress(
     DateTimeOffset? EndedAt,
     DateTimeOffset? ResultReportedAt,
     IReadOnlyList<FightEvent> Events,
-    IReadOnlyDictionary<Guid, ProcessedCommand> ProcessedCommands
+    IReadOnlyDictionary<Guid, ProcessedCommand> ProcessedCommands,
+    CombatLootStatus LootStatus = CombatLootStatus.None
 )
 {
     public static CombatProgress Empty { get; } =

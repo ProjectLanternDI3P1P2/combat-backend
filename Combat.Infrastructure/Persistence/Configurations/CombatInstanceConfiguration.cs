@@ -53,6 +53,11 @@ public sealed class CombatInstanceConfiguration : IEntityTypeConfiguration<Comba
             .Property(instance => instance.ResultReportedAt)
             .HasColumnName("CombatResultReportedAt");
         builder
+            .Property(instance => instance.LootStatus)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasColumnName("CombatLootStatus");
+        builder
             .Property(instance => instance.EventsJson)
             .HasColumnType("jsonb")
             .HasColumnName("CombatEvents");

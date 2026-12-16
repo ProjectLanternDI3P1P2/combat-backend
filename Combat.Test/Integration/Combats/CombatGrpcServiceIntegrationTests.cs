@@ -191,6 +191,20 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
             .ServiceProvider.GetRequiredService<ICombatInstanceRepository>()
             .GetByIdAsync(combatId, TestContext.Current.CancellationToken);
         report.EndedAt.Should().NotBeNull().And.Be(persisted!.EndedAt);
+        // A victory goes through the loot saga; a defeat has no loot.
+        persisted
+            .LootStatus.Should()
+            .Be(
+                view.Result == DomainResult.Victory
+                    ? Combat.Domain.Enums.CombatLootStatus.Confirmed
+                    : Combat.Domain.Enums.CombatLootStatus.None
+            );
+        if (view.Result == DomainResult.Victory)
+        {
+            factory
+                .Loot.Calls.Should()
+                .Contain(call => call.StartsWith($"confirm:{request.RunId}"));
+        }
         report
             .Heroes.Select(hero => hero.HeroId)
             .Should()

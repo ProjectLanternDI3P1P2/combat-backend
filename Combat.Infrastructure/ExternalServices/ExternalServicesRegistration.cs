@@ -48,6 +48,26 @@ public static class ExternalServicesRegistration
             services.AddScoped<ICombatInventoryClient, RewardsInventoryClient>();
         }
 
+        // End-of-combat saga: the loot is reserved, then confirmed or released, in Rewards.
+        services.AddGrpcClient<Reward.Contracts.V1.RewardEnemyLootService.RewardEnemyLootServiceClient>(
+            options => options.Address = configuration.GetValue<Uri>("Grpc:Rewards:Address")
+        );
+        if (rewardsOptions.IsMockFallbackEnabled)
+        {
+            services
+                .AddScoped<RewardsLootClient>()
+                .AddScoped<ICombatLootClient>(provider =>
+                    ActivatorUtilities.CreateInstance<FallbackCombatLootClient>(
+                        provider,
+                        provider.GetRequiredService<RewardsLootClient>()
+                    )
+                );
+        }
+        else
+        {
+            services.AddScoped<ICombatLootClient, RewardsLootClient>();
+        }
+
         return services;
     }
 

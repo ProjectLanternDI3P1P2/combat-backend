@@ -266,12 +266,152 @@ public sealed class CombatInstanceEngineTests
         Fighter monster = Monster();
         CombatInstance combat = Start([hero], [monster]);
         combat.Submit(Action(hero, FightActionType.Attack, monster.FighterId), _dice, Now);
+        combat.MarkLootReserved();
 
         combat.MarkResultReported(Now);
         combat.MarkResultReported(Now.AddMinutes(1));
 
         combat.ResultReportedAt.Should().Be(Now);
         combat.IsResultReportPending.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Victory_InADungeonRun_StartsTheLootSaga()
+    {
+        CombatInstance combat = Win();
+
+        combat.LootStatus.Should().Be(CombatLootStatus.ReservePending);
+        combat.IsSettlementPending.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Defeat_HasNoLootToHandOut()
+    {
+        Fighter hero = Hero(hp: 5, speed: 20);
+        CombatInstance combat = Start([hero], [Monster(hp: 500, attack: 200)]);
+
+        combat.Submit(Action(hero, FightActionType.Pass), _dice, Now);
+
+        combat.Result.Should().Be(CombatResult.Defeat);
+        combat.LootStatus.Should().Be(CombatLootStatus.None);
+    }
+
+    [Fact]
+    public void LootSaga_ResultBeforeTheReservation_IsRefused()
+    {
+        CombatInstance combat = Win();
+
+        Action reported = () => combat.MarkResultReported(Now);
+        Action rejected = () => combat.MarkResultRejected(Now);
+
+        reported.Should().Throw<FightRuleViolationException>();
+        rejected.Should().Throw<FightRuleViolationException>();
+    }
+
+    [Fact]
+    public void LootSaga_AcceptedResult_ConfirmsTheLoot()
+    {
+        CombatInstance combat = Win();
+
+        combat.MarkLootReserved();
+        combat.MarkLootReserved();
+        combat.LootStatus.Should().Be(CombatLootStatus.Reserved);
+        combat.MarkResultReported(Now);
+        combat.LootStatus.Should().Be(CombatLootStatus.ConfirmPending);
+        combat.IsSettlementPending.Should().BeTrue();
+        combat.MarkLootSettled();
+        combat.MarkLootSettled();
+
+        combat.LootStatus.Should().Be(CombatLootStatus.Confirmed);
+        combat.IsSettlementPending.Should().BeFalse();
+    }
+
+    [Fact]
+    public void LootSaga_RefusedResult_ReleasesTheLoot()
+    {
+        CombatInstance combat = Win();
+
+        combat.MarkLootReserved();
+        combat.MarkResultRejected(Now);
+        combat.ResultReportedAt.Should().Be(Now);
+        combat.LootStatus.Should().Be(CombatLootStatus.ReleasePending);
+        combat.MarkLootSettled();
+
+        combat.LootStatus.Should().Be(CombatLootStatus.Released);
+        combat.IsSettlementPending.Should().BeFalse();
+    }
+
+    [Fact]
+    public void LootSaga_AbandonedReservation_StillReportsTheResult()
+    {
+        CombatInstance combat = Win();
+
+        combat.AbandonLoot();
+        combat.AbandonLoot();
+        combat.IsSettlementPending.Should().BeTrue();
+        combat.MarkResultReported(Now);
+
+        combat.LootStatus.Should().Be(CombatLootStatus.Abandoned);
+        combat.IsSettlementPending.Should().BeFalse();
+    }
+
+    [Fact]
+    public void LootSaga_OutOfOrderSteps_AreRefused()
+    {
+        CombatInstance combat = Win();
+        combat.MarkLootReserved();
+
+        Action settle = () => combat.MarkLootSettled();
+        Action abandon = () => combat.AbandonLoot();
+
+        settle.Should().Throw<FightRuleViolationException>();
+        abandon.Should().Throw<FightRuleViolationException>();
+    }
+
+    [Fact]
+    public void LootSaga_IsKeptWhenTheCombatIsReloaded()
+    {
+        CombatInstance combat = Win();
+        combat.MarkLootReserved();
+
+        CombatInstance reloaded = CombatInstance.Rehydrate(
+            combat.CombatId,
+            combat.SessionId,
+            combat.EncounterId,
+            combat.CommandId,
+            combat.EncounterType,
+            combat.Status,
+            combat.StartedAt,
+            combat.Fighters,
+            new CombatProgress(
+                new CombatContext(combat.RunId, combat.Floor, combat.RoomId),
+                combat.Result,
+                combat.Round,
+                combat.Turn,
+                combat.RoundIndex,
+                combat.RoundOrder,
+                combat.ActiveFighterId,
+                combat.TurnDeadline,
+                combat.TurnDurationSeconds,
+                combat.EndedAt,
+                combat.ResultReportedAt,
+                combat.Events,
+                combat.ProcessedCommands,
+                combat.LootStatus
+            )
+        );
+
+        reloaded.LootStatus.Should().Be(CombatLootStatus.Reserved);
+    }
+
+    private CombatInstance Win()
+    {
+        Fighter hero = Hero(attack: 500);
+        Fighter monster = Monster();
+        CombatInstance combat = Start([hero], [monster]);
+        combat.Submit(Action(hero, FightActionType.Attack, monster.FighterId), _dice, Now);
+        combat.Result.Should().Be(CombatResult.Victory);
+        return combat;
     }
 
     [Fact]

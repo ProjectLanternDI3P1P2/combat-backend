@@ -343,6 +343,12 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("CombatFloor");
 
+                    b.Property<string>("LootStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("CombatLootStatus");
+
                     b.Property<string>("ProcessedCommandsJson")
                         .IsRequired()
                         .HasColumnType("jsonb")

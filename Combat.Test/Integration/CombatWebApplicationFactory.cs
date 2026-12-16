@@ -17,6 +17,7 @@ public sealed class CombatWebApplicationFactory(string connectionString)
 {
     /// <summary>Records the results reported to the (fake) Dungeon service.</summary>
     public RecordingDungeonCombatResultClient DungeonResults { get; } = new();
+    public RecordingCombatLootClient Loot { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -52,6 +53,8 @@ public sealed class CombatWebApplicationFactory(string connectionString)
             >();
             services.RemoveAll<IDungeonCombatResultClient>();
             services.AddSingleton<IDungeonCombatResultClient>(DungeonResults);
+            services.RemoveAll<ICombatLootClient>();
+            services.AddSingleton<ICombatLootClient>(Loot);
         });
     }
 }
@@ -81,5 +84,59 @@ public sealed class RecordingDungeonCombatResultClient : IDungeonCombatResultCli
         return Task.FromResult(
             report.Result == Combat.Domain.Enums.CombatResult.Defeat ? "lost" : "active"
         );
+    }
+}
+
+/// <summary>Accepts every loot step of the end-of-combat saga and records it.</summary>
+public sealed class RecordingCombatLootClient : ICombatLootClient
+{
+    private readonly List<string> _calls = [];
+
+    public IReadOnlyList<string> Calls
+    {
+        get
+        {
+            lock (_calls)
+            {
+                return [.. _calls];
+            }
+        }
+    }
+
+    public Task<LootReservation> ReserveAsync(
+        LootReservationRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        Record($"reserve:{request.RunId}:{request.EnemyId}");
+        return Task.FromResult(new LootReservation(request.EnemyId, [], []));
+    }
+
+    public Task ConfirmAsync(
+        Guid runId,
+        IReadOnlyList<Guid> enemyIds,
+        CancellationToken cancellationToken
+    )
+    {
+        Record($"confirm:{runId}");
+        return Task.CompletedTask;
+    }
+
+    public Task ReleaseAsync(
+        Guid runId,
+        IReadOnlyList<Guid> enemyIds,
+        CancellationToken cancellationToken
+    )
+    {
+        Record($"release:{runId}");
+        return Task.CompletedTask;
+    }
+
+    private void Record(string call)
+    {
+        lock (_calls)
+        {
+            _calls.Add(call);
+        }
     }
 }

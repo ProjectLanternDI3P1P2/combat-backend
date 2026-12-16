@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package reward.v1;
+
+option csharp_namespace = "Reward.Contracts.V1";
+
+// Synchronous contract called by Combat when the fight against an enemy ends.
+service RewardEnemyLootService {
+  // Grants the enemy loot to every eligible participant when the combat is won.
+  // A combat that is not won grants nothing. A boss always grants at least one
+  // equipment item of Rare rarity or higher from its loot table. Replaying the same
+  // enemy returns the loot already granted instead of drawing it again.
+  rpc GrantEnemyLoot (GrantEnemyLootRequest) returns (EnemyLootReply);
+
+  // End-of-combat saga, step 1. Draws and persists the enemy loot like GrantEnemyLoot, but
+  // as a pending reward whose items are reserved: they show in the inventory as reserved
+  // and cannot be used until the loot is confirmed. participants.player_id may be empty.
+  // Replaying returns the loot already reserved; reserving released loot is refused with
+  // FAILED_PRECONDITION.
+  rpc ReserveEnemyLoot (GrantEnemyLootRequest) returns (EnemyLootReply);
+
+  // End-of-combat saga, step 3 when Dungeon accepted the result. Applies the pending loot
+  // of the given enemies and makes its items usable. Idempotent; confirming released loot
+  // is refused with FAILED_PRECONDITION.
+  rpc ConfirmEnemyLoot (SettleEnemyLootRequest) returns (SettleEnemyLootReply);
+
+  // End-of-combat saga, compensation when Dungeon refused the result for good. Releases the
+  // pending loot of the given enemies and removes its items. Idempotent; an enemy without
+  // reserved loot is ignored, and releasing confirmed loot is refused with
+  // FAILED_PRECONDITION.
+  rpc ReleaseEnemyLoot (SettleEnemyLootRequest) returns (SettleEnemyLootReply);
+}
+
+enum EnemyKind {
+  ENEMY_KIND_UNSPECIFIED = 0;
+  ENEMY_KIND_MONSTER = 1;
+  ENEMY_KIND_BOSS = 2;
+}
+
+enum CombatResult {
+  COMBAT_RESULT_UNSPECIFIED = 0;
+  COMBAT_RESULT_WON = 1;
+  COMBAT_RESULT_LOST = 2;
+}
+
+enum ParticipantStatus {
+  PARTICIPANT_STATUS_UNSPECIFIED = 0;
+  PARTICIPANT_STATUS_ACTIVE = 1;
+  PARTICIPANT_STATUS_DEAD = 2;
+  PARTICIPANT_STATUS_DISCONNECTED = 3;
+  PARTICIPANT_STATUS_LEFT = 4;
+}
+
+message GrantEnemyLootRequest {
+  string run_id = 1;
+  // Unique per defeated enemy: it is the idempotency cause of the reward.
+  string enemy_id = 2;
+  EnemyKind enemy_kind = 3;
+  // The loot table configured for this enemy.
+  string loot_table_id = 4;
+  CombatResult combat_result = 5;
+  repeated EnemyLootParticipant participants = 6;
+}
+
+message EnemyLootParticipant {
+  string player_id = 1;
+  string hero_id = 2;
+  ParticipantStatus status = 3;
+}
+
+message EnemyLootReply {
+  string enemy_id = 1;
+  // Empty when the combat was not won or when no participant is eligible.
+  repeated HeroEnemyLoot hero_loots = 2;
+  // Heroes whose inventory cannot hold all of their loot. They receive nothing and the
+  // other heroes are not affected; the same request can be sent again once they have room.
+  repeated string full_inventory_hero_ids = 3;
+}
+
+message HeroEnemyLoot {
+  string hero_id = 1;
+  string reward_id = 2;
+  bool already_granted = 3;
+  repeated EnemyLootItem items = 4;
+}
+
+message EnemyLootItem {
+  string item_id = 1;
+  // Empty when the stack was later consumed or removed.
+  string item_instance_id = 2;
+  int32 quantity = 3;
+}
+
+message SettleEnemyLootRequest {
+  string run_id = 1;
+  // The enemy_id values sent to ReserveEnemyLoot, at least one.
+  repeated string enemy_ids = 2;
+}
+
+message SettleEnemyLootReply {
+  // Rewards settled by this call.
+  int32 settled_reward_count = 1;
+  // Rewards an earlier call had already settled the same way.
+  int32 already_settled_reward_count = 2;
+}

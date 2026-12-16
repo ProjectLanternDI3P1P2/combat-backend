@@ -79,5 +79,20 @@ public sealed class DungeonCombatResultGrpcClient(
         {
             throw new ExternalServiceUnavailableException(ServiceName, exception);
         }
+        catch (RpcException exception)
+            when (exception.StatusCode
+                    is StatusCode.FailedPrecondition
+                        or StatusCode.InvalidArgument
+                        or StatusCode.NotFound
+                        or StatusCode.PermissionDenied
+            )
+        {
+            // Dungeon answered: the same report will always be refused.
+            throw new CombatResultRejectedException(
+                report.CombatId,
+                exception.Status.Detail,
+                exception
+            );
+        }
     }
 }
