@@ -51,23 +51,20 @@ public sealed class CombatHub(IMediator mediator, ICombatResultReporter reporter
             request.CombatId
         );
 
-        return await RefuseOnErrorAsync(
-            null,
-            async () =>
-            {
-                CombatView view = await mediator.Send(
-                    new JoinCombatCommand(request.CombatId),
-                    Context.ConnectionAborted
-                );
-                await Groups.AddToGroupAsync(
-                    Context.ConnectionId,
-                    GroupName(request.CombatId),
-                    Context.ConnectionAborted
-                );
-                await ReportWhenFinishedAsync(view);
-                return CombatCommandResult.Accept(null, CombatSnapshotDto.From(view));
-            }
-        );
+        return await RefuseOnErrorAsync(null, async () =>
+        {
+            CombatView view = await mediator.Send(
+                new JoinCombatCommand(request.CombatId),
+                Context.ConnectionAborted
+            );
+            await Groups.AddToGroupAsync(
+                Context.ConnectionId,
+                GroupName(request.CombatId),
+                Context.ConnectionAborted
+            );
+            await ReportWhenFinishedAsync(view);
+            return CombatCommandResult.Accept(null, CombatSnapshotDto.From(view));
+        });
     }
 
     public Task<CombatCommandResult> SubmitAction(SubmitActionRequest request)
@@ -119,21 +116,18 @@ public sealed class CombatHub(IMediator mediator, ICombatResultReporter reporter
             );
         }
 
-        return await RefuseOnErrorAsync(
-            command.CommandId,
-            async () =>
-            {
-                CombatActionResult result = await mediator.Send(command, Context.ConnectionAborted);
-                CombatSnapshotDto snapshot = CombatSnapshotDto.From(result.Combat);
-                await Clients.Group(GroupName(command.CombatId)).CombatStateChanged(snapshot);
-                await ReportWhenFinishedAsync(result.Combat);
-                return CombatCommandResult.Accept(
-                    command.CommandId,
-                    snapshot,
-                    [.. result.Events.Select(CombatEventDto.From)]
-                );
-            }
-        );
+        return await RefuseOnErrorAsync(command.CommandId, async () =>
+        {
+            CombatActionResult result = await mediator.Send(command, Context.ConnectionAborted);
+            CombatSnapshotDto snapshot = CombatSnapshotDto.From(result.Combat);
+            await Clients.Group(GroupName(command.CombatId)).CombatStateChanged(snapshot);
+            await ReportWhenFinishedAsync(result.Combat);
+            return CombatCommandResult.Accept(
+                command.CommandId,
+                snapshot,
+                [.. result.Events.Select(CombatEventDto.From)]
+            );
+        });
     }
 
     /// <summary>

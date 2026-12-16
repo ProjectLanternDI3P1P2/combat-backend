@@ -15,8 +15,8 @@ public sealed class MockHeroSnapshotClient(ILogger logger) : IHeroSnapshotClient
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        HeroCombatSnapshot hero =
-            MockHeroCatalog.Find(heroId) ?? throw new HeroNotFoundException(heroId);
+        HeroCombatSnapshot hero = MockHeroCatalog.Find(heroId)
+            ?? throw new HeroNotFoundException(heroId);
 
         logger.Debug("Mocked combatant snapshot served for hero {HeroId}.", heroId);
         return Task.FromResult(hero);

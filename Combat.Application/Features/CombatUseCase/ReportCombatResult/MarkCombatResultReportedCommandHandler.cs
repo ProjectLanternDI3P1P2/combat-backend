@@ -16,8 +16,7 @@ public sealed class MarkCombatResultReportedCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        CombatInstance combat =
-            await repository.GetByIdAsync(request.CombatId, cancellationToken)
+        CombatInstance combat = await repository.GetByIdAsync(request.CombatId, cancellationToken)
             ?? throw new CombatNotFoundException(request.CombatId);
         combat.MarkResultReported(clock.UtcNow);
         await repository.UpdateAsync(combat, cancellationToken);

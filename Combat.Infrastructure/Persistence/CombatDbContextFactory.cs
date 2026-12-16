@@ -17,8 +17,7 @@ public sealed class CombatDbContextFactory : IDesignTimeDbContextFactory<CombatD
             .AddEnvironmentVariables()
             .Build();
 
-        string connectionString =
-            configuration.GetConnectionString("DefaultConnection")
+        string connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException(
                 "ConnectionStrings:DefaultConnection is required to create EF Core migrations."
             );

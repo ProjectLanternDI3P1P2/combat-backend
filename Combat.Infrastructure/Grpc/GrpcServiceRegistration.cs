@@ -18,15 +18,13 @@ public static class GrpcServiceRegistration
         IConfiguration configuration
     )
     {
-        PlayerGrpcClientOptions playerGrpcClientOptions =
-            configuration
-                .GetSection(PlayerGrpcClientOptions.SectionName)
-                .Get<PlayerGrpcClientOptions>()
+        PlayerGrpcClientOptions playerGrpcClientOptions = configuration
+            .GetSection(PlayerGrpcClientOptions.SectionName)
+            .Get<PlayerGrpcClientOptions>()
             ?? new PlayerGrpcClientOptions();
-        DungeonGrpcClientOptions dungeonGrpcClientOptions =
-            configuration
-                .GetSection(DungeonGrpcClientOptions.SectionName)
-                .Get<DungeonGrpcClientOptions>()
+        DungeonGrpcClientOptions dungeonGrpcClientOptions = configuration
+            .GetSection(DungeonGrpcClientOptions.SectionName)
+            .Get<DungeonGrpcClientOptions>()
             ?? new DungeonGrpcClientOptions();
 
         ValidatePlayerGrpcClientOptions(playerGrpcClientOptions);

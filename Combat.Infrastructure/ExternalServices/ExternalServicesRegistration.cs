@@ -14,12 +14,14 @@ public static class ExternalServicesRegistration
         IConfiguration configuration
     )
     {
-        PlayerServiceOptions playerOptions =
-            configuration.GetSection(PlayerServiceOptions.SectionName).Get<PlayerServiceOptions>()
+        PlayerServiceOptions playerOptions = configuration
+            .GetSection(PlayerServiceOptions.SectionName)
+            .Get<PlayerServiceOptions>()
             ?? new PlayerServiceOptions();
 
-        RewardsServiceOptions rewardsOptions =
-            configuration.GetSection(RewardsServiceOptions.SectionName).Get<RewardsServiceOptions>()
+        RewardsServiceOptions rewardsOptions = configuration
+            .GetSection(RewardsServiceOptions.SectionName)
+            .Get<RewardsServiceOptions>()
             ?? new RewardsServiceOptions();
 
         services
