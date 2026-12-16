@@ -13,9 +13,7 @@ public sealed record FighterInitialState
         int maxMana,
         FighterStats stats,
         IEnumerable<FighterAbility> abilities,
-        IEnumerable<FighterItem> items,
-        IEnumerable<FighterEffect>? effects = null,
-        FighterWeapon? activeWeapon = null
+        IEnumerable<FighterItem> items
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHp);
@@ -26,25 +24,43 @@ public sealed record FighterInitialState
         ArgumentOutOfRangeException.ThrowIfGreaterThan(currentMana, maxMana);
         ArgumentNullException.ThrowIfNull(stats);
 
-        ActiveWeapon = activeWeapon;
         CurrentHp = currentHp;
         MaxHp = maxHp;
         CurrentMana = currentMana;
         MaxMana = maxMana;
         Stats = stats;
+        BaseStats = stats;
         // Copied and wrapped so that neither the caller nor a consumer can alter the initial values.
         Abilities = abilities.ToList().AsReadOnly();
         Items = items.ToList().AsReadOnly();
-        Effects = (effects ?? []).ToList().AsReadOnly();
     }
 
-    public FighterWeapon? ActiveWeapon { get; }
+    public FighterWeapon? ActiveWeapon { get; init; }
     public int CurrentHp { get; }
     public int MaxHp { get; }
     public int CurrentMana { get; }
     public int MaxMana { get; }
+
+    /// <summary>Stats the fighter enters the combat with, every modifier applied.</summary>
     public FighterStats Stats { get; }
+
+    /// <summary>Stats before any modifier; the same as <see cref="Stats"/> when there is none.</summary>
+    public FighterStats BaseStats { get; init; }
+
+    /// <summary>What turned <see cref="BaseStats"/> into <see cref="Stats"/>.</summary>
+    public IReadOnlyList<StatModifier> StatModifiers
+    {
+        get;
+        init => field = value.ToList().AsReadOnly();
+    } = [];
+
     public IReadOnlyList<FighterAbility> Abilities { get; }
     public IReadOnlyList<FighterItem> Items { get; }
-    public IReadOnlyList<FighterEffect> Effects { get; }
+
+    /// <summary>Copied and wrapped so that neither the caller nor a consumer can alter the initial values.</summary>
+    public IReadOnlyList<FighterEffect> Effects
+    {
+        get;
+        init => field = value.ToList().AsReadOnly();
+    } = [];
 }

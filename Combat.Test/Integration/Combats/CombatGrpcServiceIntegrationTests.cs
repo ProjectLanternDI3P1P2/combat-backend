@@ -274,8 +274,8 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
 
     private CombatService.CombatServiceClient CreateClient()
     {
-        TestServer server =
-            factory?.Server ?? throw new InvalidOperationException("Fixture not initialized.");
+        TestServer server = factory?.Server
+            ?? throw new InvalidOperationException("Fixture not initialized.");
         channel = GrpcChannel.ForAddress(
             "http://localhost",
             new GrpcChannelOptions { HttpHandler = server.CreateHandler() }

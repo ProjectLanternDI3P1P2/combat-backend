@@ -1,6 +1,8 @@
 using Combat.Application.Exceptions;
 using Combat.Application.Models.HeroCombat;
 using Combat.Domain.Entities;
+using Combat.Domain.Enums;
+using Combat.Domain.Services;
 using Combat.Domain.ValueObjects;
 
 namespace Combat.Application.Services;
@@ -33,12 +35,15 @@ public static class HeroFighterFactory
             );
         }
 
+        var baseStats = new FighterStats(hero.Stats.Attack, hero.Stats.Defense, hero.Stats.Speed);
+        List<StatModifier> modifiers = ModifiersOf(data.Inventory);
+
         var initialState = new FighterInitialState(
             hp,
             hero.MaxHp,
             mana,
             hero.MaxMana,
-            new FighterStats(hero.Stats.Attack, hero.Stats.Defense, hero.Stats.Speed),
+            EffectiveStatsCalculator.Calculate(baseStats, modifiers),
             hero.Abilities.Select(ability => new FighterAbility(
                 ability.Code,
                 ability.Name,
@@ -52,9 +57,13 @@ public static class HeroFighterFactory
                 item.Category,
                 item.Quantity,
                 item.Effects
-            )),
-            activeWeapon: data.Inventory.ActiveWeapon
-        );
+            ))
+        )
+        {
+            ActiveWeapon = data.Inventory.ActiveWeapon,
+            BaseStats = baseStats,
+            StatModifiers = modifiers,
+        };
 
         FighterVisual visual = FighterVisual.Hero(
             hero.ClassCode,
@@ -71,5 +80,25 @@ public static class HeroFighterFactory
             data.IsMocked,
             visual
         );
+    }
+
+    /// <summary>The base damage of the weapon counts as a flat attack bonus.</summary>
+    private static List<StatModifier> ModifiersOf(CombatInventorySnapshot inventory)
+    {
+        List<StatModifier> modifiers = [];
+        if (inventory.ActiveWeapon is { BaseDamage: > 0 } weapon)
+        {
+            modifiers.Add(
+                new StatModifier(
+                    FighterStat.Attack,
+                    percent: false,
+                    weapon.BaseDamage,
+                    StatModifierSource.Weapon
+                )
+            );
+        }
+
+        modifiers.AddRange(inventory.StatModifiers);
+        return modifiers;
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Combat.Domain.Enums;
 using Combat.Domain.Exceptions;
 using Combat.Domain.Services;
@@ -45,8 +46,6 @@ public sealed class CombatInstance
         Guid encounterId,
         Guid commandId,
         EncounterType encounterType,
-        CombatStatus status,
-        DateTimeOffset startedAt,
         IEnumerable<Fighter> fighters,
         CombatContext context
     )
@@ -65,8 +64,6 @@ public sealed class CombatInstance
         EncounterId = encounterId;
         CommandId = commandId;
         EncounterType = encounterType;
-        Status = status;
-        StartedAt = startedAt;
         RunId = context.RunId;
         Floor = context.Floor;
         RoomId = context.RoomId;
@@ -85,7 +82,7 @@ public sealed class CombatInstance
 
     public EncounterType EncounterType { get; }
     public CombatStatus Status { get; private set; }
-    public DateTimeOffset StartedAt { get; }
+    public DateTimeOffset StartedAt { get; private init; }
     public IReadOnlyList<Fighter> Fighters => _readOnlyFighters;
 
     /// <summary>Dungeon run the encounter happened in.</summary>
@@ -123,6 +120,11 @@ public sealed class CombatInstance
     public bool IsOver => Status == CombatStatus.Completed;
     public bool IsResultReportPending => IsOver && ResultReportedAt is null;
 
+    [SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "Factory mirroring the aggregate's identity and creation data; a parameter object would only move the list."
+    )]
     public static CombatInstance Create(
         Guid combatId,
         Guid sessionId,
@@ -176,14 +178,21 @@ public sealed class CombatInstance
             encounterId,
             commandId,
             encounterType,
-            CombatStatus.Active,
-            startedAt,
             participants,
             context ?? CombatContext.None
-        );
+        )
+        {
+            Status = CombatStatus.Active,
+            StartedAt = startedAt,
+        };
     }
 
     /// <summary>Rebuilds a combat from its persisted state.</summary>
+    [SuppressMessage(
+        "Major Code Smell",
+        "S107:Methods should not have too many parameters",
+        Justification = "Rebuilds the aggregate from its persisted columns; a parameter object would only move the list."
+    )]
     public static CombatInstance Rehydrate(
         Guid combatId,
         Guid sessionId,
@@ -205,12 +214,12 @@ public sealed class CombatInstance
             encounterId,
             commandId,
             encounterType,
-            status,
-            startedAt,
             fighters,
             progress.Context
         )
         {
+            Status = status,
+            StartedAt = startedAt,
             Result = progress.Result,
             Round = progress.Round,
             Turn = progress.Turn,
@@ -381,7 +390,7 @@ public sealed class CombatInstance
         return Math.Max(1, (int)Math.Round(raw * variance));
     }
 
-    private IReadOnlyList<FightEvent> EventsOf(ProcessedCommand command) =>
+    private List<FightEvent> EventsOf(ProcessedCommand command) =>
         _events
             .Where(fightEvent =>
                 fightEvent.Sequence >= command.FirstSequence
@@ -423,10 +432,9 @@ public sealed class CombatInstance
                 RequireTarget(action.TargetId, FighterType.Monster);
                 break;
             case FightActionType.Ability:
-                FighterAbility ability =
-                    actor.Abilities.FirstOrDefault(a =>
-                        string.Equals(a.Code, action.AbilityCode, StringComparison.Ordinal)
-                    ) ?? throw Refuse("this hero does not know that ability.");
+                FighterAbility ability = actor.Abilities.FirstOrDefault(a =>
+                    string.Equals(a.Code, action.AbilityCode, StringComparison.Ordinal)
+                ) ?? throw Refuse("this hero does not know that ability.");
                 if (ability.ManaCost > actor.CurrentMana)
                 {
                     throw Refuse($"not enough mana for {ability.Name}.");

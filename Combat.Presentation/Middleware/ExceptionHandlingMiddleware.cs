@@ -10,9 +10,7 @@ namespace Combat.Presentation.Middleware;
 public sealed class ExceptionHandlingMiddleware(ILogger logger, IHostEnvironment environment)
     : IMiddleware
 {
-    private static readonly JsonSerializerOptions ProblemDetailsJsonOptions = new(
-        JsonSerializerDefaults.Web
-    );
+    private const string ProblemJsonContentType = "application/problem+json";
 
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
@@ -105,7 +103,7 @@ public sealed class ExceptionHandlingMiddleware(ILogger logger, IHostEnvironment
         };
 
         context.Response.StatusCode = StatusCodes.Status404NotFound;
-        context.Response.ContentType = "application/problem+json";
+        context.Response.ContentType = ProblemJsonContentType;
         await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
     }
 
@@ -126,7 +124,7 @@ public sealed class ExceptionHandlingMiddleware(ILogger logger, IHostEnvironment
         };
 
         context.Response.StatusCode = statusCode;
-        context.Response.ContentType = "application/problem+json";
+        context.Response.ContentType = ProblemJsonContentType;
         await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
     }
 
@@ -152,7 +150,7 @@ public sealed class ExceptionHandlingMiddleware(ILogger logger, IHostEnvironment
         };
 
         context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
-        context.Response.ContentType = "application/problem+json";
+        context.Response.ContentType = ProblemJsonContentType;
         await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
     }
 
@@ -178,7 +176,7 @@ public sealed class ExceptionHandlingMiddleware(ILogger logger, IHostEnvironment
         };
 
         context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        context.Response.ContentType = "application/problem+json";
+        context.Response.ContentType = ProblemJsonContentType;
         await context.Response.WriteAsJsonAsync(problemDetails, context.RequestAborted);
     }
 }

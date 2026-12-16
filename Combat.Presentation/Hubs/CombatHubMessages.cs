@@ -108,6 +108,11 @@ public sealed record CombatTurnDto(
     int TimeMaxSeconds
 );
 
+/// <param name="Attack">
+/// Effective value, like Defense and Speed: the one the engine uses, equipment and potions included.
+/// </param>
+/// <param name="BaseStats">Stats of the hero in Player, before any bonus.</param>
+/// <param name="Bonuses">What the equipment adds to the base stats for the whole combat.</param>
 public sealed record CombatFighterDto(
     Guid Id,
     string Side,
@@ -128,7 +133,9 @@ public sealed record CombatFighterDto(
     IReadOnlyList<CombatAbilityDto> Abilities,
     CombatVisualDto Visual,
     FighterWeapon? ActiveWeapon,
-    IReadOnlyList<FighterItem> Items
+    IReadOnlyList<FighterItem> Items,
+    CombatStatsDto BaseStats,
+    IReadOnlyList<CombatBonusDto> Bonuses
 )
 {
     public static CombatFighterDto From(CombatFighterView fighter)
@@ -169,9 +176,32 @@ public sealed record CombatFighterDto(
             ],
             CombatVisualDto.From(fighter.Visual),
             fighter.ActiveWeapon,
-            fighter.Items
+            fighter.Items,
+            CombatStatsDto.From(fighter.BaseStats),
+            [.. fighter.StatModifiers.Select(CombatBonusDto.From)]
         );
     }
+}
+
+public sealed record CombatStatsDto(int Attack, int Defense, int Speed)
+{
+    public static CombatStatsDto From(FighterStats stats) =>
+        new(stats.Attack, stats.Defense, stats.Speed);
+}
+
+/// <param name="Source">"Weapon" or "Equipment".</param>
+/// <param name="Stat">"Attack", "Defense" or "Speed".</param>
+/// <param name="Type">"Flat" (stat points) or "Percent" (10 means +10 %).</param>
+/// <param name="Value">Negative for a debuff.</param>
+public sealed record CombatBonusDto(string Source, string Stat, string Type, double Value)
+{
+    public static CombatBonusDto From(StatModifier modifier) =>
+        new(
+            modifier.Source.ToString(),
+            modifier.Stat.ToString(),
+            modifier.Percent ? "Percent" : "Flat",
+            modifier.Value
+        );
 }
 
 /// <param name="Kind">"Buff", "Debuff" or "StatusEffect".</param>

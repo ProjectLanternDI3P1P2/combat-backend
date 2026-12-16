@@ -65,10 +65,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
 
     public async Task UpdateAsync(CombatInstance combat, CancellationToken cancellationToken)
     {
-        CombatInstanceRecord record =
-            dbContext.CombatInstances.Local.SingleOrDefault(instance =>
-                instance.CombatId == combat.CombatId
-            )
+        CombatInstanceRecord record = dbContext.CombatInstances.Local.SingleOrDefault(instance =>
+            instance.CombatId == combat.CombatId
+        )
             ?? await dbContext
                 .CombatInstances.Include(instance => instance.Fighters)
                 .SingleAsync(instance => instance.CombatId == combat.CombatId, cancellationToken);
@@ -137,29 +136,36 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             record.InitialMaxMana,
             new FighterStats(record.InitialAttack, record.InitialDefense, record.InitialSpeed),
             Deserialize<FighterAbility>(record.AbilitiesJson),
-            Deserialize<FighterItem>(record.ItemsJson),
-            Deserialize<FighterEffect>(record.EffectsJson),
-            record.ActiveWeaponJson is null
+            Deserialize<FighterItem>(record.ItemsJson)
+        )
+        {
+            Effects = Deserialize<FighterEffect>(record.EffectsJson),
+            ActiveWeapon = record.ActiveWeaponJson is null
                 ? null
-                : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions)
-        );
+                : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions),
+            BaseStats = new FighterStats(record.BaseAttack, record.BaseDefense, record.BaseSpeed),
+            StatModifiers = Deserialize<StatModifier>(record.StatModifiersJson),
+        };
 
         return Fighter.Rehydrate(
-            record.FighterId,
-            record.Type,
-            record.ExternalId,
-            record.Name,
-            record.Level,
-            initialState,
-            record.IsFromMockedData,
-            record.CurrentHp,
-            record.CurrentMana,
-            new FighterStats(record.Attack, record.Defense, record.Speed),
-            record.State,
-            Deserialize<FighterEffect>(record.EffectsJson),
-            DeserializeVisual(record.VisualJson),
-            record.IsDefending,
-            Deserialize<FighterItem>(record.ItemsJson)
+            new FighterSnapshot
+            {
+                FighterId = record.FighterId,
+                Type = record.Type,
+                ExternalId = record.ExternalId,
+                Name = record.Name,
+                Level = record.Level,
+                InitialState = initialState,
+                IsFromMockedData = record.IsFromMockedData,
+                CurrentHp = record.CurrentHp,
+                CurrentMana = record.CurrentMana,
+                CurrentStats = new FighterStats(record.Attack, record.Defense, record.Speed),
+                State = record.State,
+                Effects = Deserialize<FighterEffect>(record.EffectsJson),
+                Visual = DeserializeVisual(record.VisualJson),
+                IsDefending = record.IsDefending,
+                Items = Deserialize<FighterItem>(record.ItemsJson),
+            }
         );
     }
 
@@ -198,6 +204,13 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 InitialAttack = fighter.InitialState.Stats.Attack,
                 InitialDefense = fighter.InitialState.Stats.Defense,
                 InitialSpeed = fighter.InitialState.Stats.Speed,
+                BaseAttack = fighter.InitialState.BaseStats.Attack,
+                BaseDefense = fighter.InitialState.BaseStats.Defense,
+                BaseSpeed = fighter.InitialState.BaseStats.Speed,
+                StatModifiersJson = JsonSerializer.Serialize(
+                    fighter.InitialState.StatModifiers,
+                    JsonOptions
+                ),
                 AbilitiesJson = JsonSerializer.Serialize(fighter.Abilities, JsonOptions),
                 ActiveWeaponJson = fighter.InitialState.ActiveWeapon is null
                     ? null
@@ -268,9 +281,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             return [];
         }
 
-        Dictionary<string, ProcessedCommand> stored =
-            JsonSerializer.Deserialize<Dictionary<string, ProcessedCommand>>(json, JsonOptions)
-            ?? [];
+        Dictionary<string, ProcessedCommand> stored = JsonSerializer.Deserialize<
+            Dictionary<string, ProcessedCommand>
+        >(json, JsonOptions) ?? [];
         return stored.ToDictionary(entry => Guid.Parse(entry.Key), entry => entry.Value);
     }
 

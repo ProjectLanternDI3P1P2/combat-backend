@@ -26,8 +26,7 @@ public sealed class SubmitCombatActionCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        CombatInstance combat =
-            await repository.GetByIdAsync(request.CombatId, cancellationToken)
+        CombatInstance combat = await repository.GetByIdAsync(request.CombatId, cancellationToken)
             ?? throw new CombatNotFoundException(request.CombatId);
 
         logger.Information(

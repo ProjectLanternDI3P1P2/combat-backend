@@ -183,9 +183,24 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("CombatFighterAbilities");
 
+                    b.Property<string>("ActiveWeaponJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<int>("Attack")
                         .HasColumnType("integer")
                         .HasColumnName("CombatFighterAttack");
+
+                    b.Property<int>("BaseAttack")
+                        .HasColumnType("integer")
+                        .HasColumnName("CombatFighterBaseAttack");
+
+                    b.Property<int>("BaseDefense")
+                        .HasColumnType("integer")
+                        .HasColumnName("CombatFighterBaseDefense");
+
+                    b.Property<int>("BaseSpeed")
+                        .HasColumnType("integer")
+                        .HasColumnName("CombatFighterBaseSpeed");
 
                     b.Property<Guid>("CombatId")
                         .HasColumnType("uuid")
@@ -279,6 +294,11 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("CombatFighterSpeed");
 
+                    b.Property<string>("StatModifiersJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("CombatFighterStatModifiers");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -290,8 +310,6 @@ namespace Combat.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("CombatFighterType");
-
-                    b.Property<string>("ActiveWeaponJson").HasColumnType("jsonb");
 
                     b.Property<string>("VisualJson")
                         .IsRequired()

@@ -63,8 +63,8 @@ Le `Fighter` est une copie locale au combat : il ne modifie jamais les données
 de Player ou Rewards. Il porte :
 
 - un `FighterId` propre au combat et l'`ExternalId` du héros chez Player ;
-- un `InitialState` immuable, identique aux données reçues (PV, mana, stats,
-  capacités, inventaire, effets) ;
+- un `InitialState` immuable : données reçues (PV, mana, capacités, inventaire,
+  effets), stats de base, modificateurs appliqués et stats effectives ;
 - un état courant modifiable : `TakeDamage`, `Heal`, `SpendMana`,
   `RestoreMana`, `ChangeStats`, `ConsumeItem` ;
 - `IsFromMockedData` lorsque les données viennent des mocks.
@@ -73,6 +73,30 @@ Invariants : PV et mana restent entre 0 et leur maximum ; à 0 PV, le fighter
 passe `KnockedOut` et toute opération est refusée
 (`InvalidFighterOperationException`, HTTP 409 / gRPC `FailedPrecondition`).
 Un fighter KO ne peut pas être soigné.
+
+## Statistiques effectives (US2.2)
+
+`EffectiveStatsCalculator` (Domain) calcule une fois, à la création du combat,
+les statistiques avec lesquelles le héros se bat :
+
+```text
+stat effective = (base + somme des bonus fixes) × (1 + somme des pourcentages)
+```
+
+- La base vient de Player. Les modificateurs (`StatModifier`) viennent de Rewards :
+  ceux de l'arme active et ceux des autres objets équipés.
+- Les dégâts de base de l'arme comptent comme un bonus fixe d'attaque.
+- Une valeur négative est un malus.
+- Les pourcentages s'additionnent : deux fois +50 % donnent +100 %.
+- Le résultat est arrondi à l'entier le plus proche (0,5 vers le haut) et n'est jamais négatif.
+- Un modificateur inconnu de Combat est ignoré ; un héros sans équipement garde ses
+  statistiques de base.
+
+Exemple : 18 d'attaque, une épée à 20 de dégâts, +3 et +10 % donnent
+(18 + 20 + 3) × 1,10 = 45.
+
+Les potions s'appliquent ensuite, pendant le combat, sur la statistique effective.
+Les passifs ne sont pas encore pris en compte : Player n'en envoie aucun.
 
 Le `Fighter` est persisté avec le combat qui le contient ; voir
 [création du combat](CREATION_COMBAT.fr.md).

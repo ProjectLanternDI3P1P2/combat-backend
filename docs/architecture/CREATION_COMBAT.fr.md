@@ -36,7 +36,8 @@ combat initial de chaque participant (avec `class_code`, `sprite_key`,
    Player (`GetCombatantSnapshot` : stats, compétences, apparence). Les PV/mana
    envoyés par Dungeon remplacent ceux de Player. Player indisponible →
    `Unavailable` : aucun combat, Dungeon réessaiera avec la même clé. Aucun mock
-   n'est servi au runtime.
+   n'est servi au runtime. L'équipement vient de Rewards et donne les
+   [statistiques effectives](DONNEES_HEROS_COMBAT.fr.md#statistiques-effectives-us22).
 3. **Monstres** : statistiques de la définition, ajustées par étage et taille
    du groupe (`MonsterStatsCalculator`).
 4. **Démarrage** : le moteur ouvre le premier tour (les monstres plus rapides
@@ -53,6 +54,11 @@ targetId?, abilityCode? }` (`attack`, `ability`, `defend`, `pass`),
 `CombatCommandResult` (`accepted`, `error`, `snapshot`, `events` de la commande).
 Chaque participant du snapshot porte ses effets actifs, `effects[] { id, name, kind,
 remainingTurns? }` (`Buff`, `Debuff`, `StatusEffect`).
+Ses `attack`, `defense` et `speed` sont les valeurs effectives, équipement et potions
+compris. `baseStats { attack, defense, speed }` donne les valeurs de départ et
+`bonuses[] { source, stat, type, value }` ce que l'équipement y ajoute.
+`JoinCombat` renvoie l'état à l'appelant et envoie le même état aux autres clients
+de la room par `CombatStateChanged`.
 Le moteur reprend les règles de la boucle de combat : initiative par vitesse,
 une action par tour, tours des monstres joués par le serveur, esquive,
 critique (10 %, x1,5), défense (-50 %). Il n'y a pas de fuite : un combat se termine par une victoire
@@ -82,7 +88,7 @@ laisse le rapport en attente ; `PendingCombatReportsWorker` le relance.
 | Table | Contenu |
 |---|---|
 | `CombatInstances` | Identifiants, rencontre, run, étage, statut, résultat, tour/manche, ordre d'initiative, acteur et échéance du tour, journal d'événements, commandes traitées, date du rapport à Dungeon, version de ligne (`xmin`) |
-| `CombatFighters` | Identité, ordre, état courant (PV, mana, statistiques, défense), état initial, capacités (code, coût, puissance), objets, effets, visuel (codes) |
+| `CombatFighters` | Identité, ordre, état courant (PV, mana, statistiques, défense), état initial, statistiques de base et modificateurs de l'équipement, capacités (code, coût, puissance), objets, effets, visuel (codes) |
 
 `CombatCommandId` et `CombatEncounterId` sont uniques en base. Deux commandes
 concurrentes sur un même combat : la seconde est refusée (`conflict`).
