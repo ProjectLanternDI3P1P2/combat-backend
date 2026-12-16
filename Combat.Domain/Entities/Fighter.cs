@@ -21,14 +21,11 @@ public sealed class Fighter
         Guid externalId,
         string name,
         int level,
-        FighterInitialState initialState,
-        bool isFromMockedData,
-        FighterVisual visual
+        FighterInitialState initialState
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(level);
         ArgumentNullException.ThrowIfNull(initialState);
-        ArgumentNullException.ThrowIfNull(visual);
 
         FighterId = fighterId;
         Type = type;
@@ -36,8 +33,6 @@ public sealed class Fighter
         Name = name;
         Level = level;
         InitialState = initialState;
-        IsFromMockedData = isFromMockedData;
-        Visual = visual;
 
         CurrentHp = initialState.CurrentHp;
         CurrentMana = initialState.CurrentMana;
@@ -59,7 +54,7 @@ public sealed class Fighter
     public string Name { get; }
     public int Level { get; }
     public FighterInitialState InitialState { get; }
-    public bool IsFromMockedData { get; }
+    public bool IsFromMockedData { get; private init; }
 
     public int CurrentHp { get; private set; }
     public int MaxHp => InitialState.MaxHp;
@@ -73,7 +68,7 @@ public sealed class Fighter
     public bool IsKnockedOut => State == FighterState.KnockedOut;
 
     /// <summary>Codes a client uses to draw the fighter.</summary>
-    public FighterVisual Visual { get; }
+    public FighterVisual Visual { get; private init; }
 
     /// <summary>Halves the damage taken until the fighter's next turn.</summary>
     public bool IsDefending { get; private set; }
@@ -95,10 +90,12 @@ public sealed class Fighter
             heroId,
             name,
             level,
-            initialState,
-            isFromMockedData,
-            visual ?? new FighterVisual(FighterVisual.HeroKind)
-        );
+            initialState
+        )
+        {
+            IsFromMockedData = isFromMockedData,
+            Visual = visual ?? new FighterVisual(FighterVisual.HeroKind),
+        };
     }
 
     /// <summary>Creates the temporary state of a monster generated for the combat.</summary>
@@ -117,10 +114,12 @@ public sealed class Fighter
             externalId,
             name,
             level,
-            initialState,
-            isFromMockedData: false,
-            visual ?? new FighterVisual(FighterVisual.MonsterKind)
-        );
+            initialState
+        )
+        {
+            IsFromMockedData = false,
+            Visual = visual ?? new FighterVisual(FighterVisual.MonsterKind),
+        };
     }
 
     /// <summary>Rebuilds a fighter from its persisted state.</summary>
@@ -168,14 +167,15 @@ public sealed class Fighter
             externalId,
             name,
             level,
-            initialState,
-            isFromMockedData,
-            visual
-                ?? new FighterVisual(
-                    type == FighterType.Hero ? FighterVisual.HeroKind : FighterVisual.MonsterKind
-                )
+            initialState
         )
         {
+            IsFromMockedData = isFromMockedData,
+            Visual =
+                visual
+                ?? new FighterVisual(
+                    type == FighterType.Hero ? FighterVisual.HeroKind : FighterVisual.MonsterKind
+                ),
             CurrentHp = currentHp,
             CurrentMana = currentMana,
             Stats = currentStats,
