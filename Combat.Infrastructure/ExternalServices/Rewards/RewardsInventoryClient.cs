@@ -1,6 +1,7 @@
 using Combat.Application.Exceptions;
 using Combat.Application.Models.HeroCombat;
 using Combat.Application.Ports;
+using Combat.Domain.Enums;
 using Combat.Domain.ValueObjects;
 using Grpc.Core;
 using Microsoft.Extensions.Configuration;
@@ -99,6 +100,14 @@ public sealed class RewardsInventoryClient(
         {
             HeroId = heroId,
             ActiveWeapon = MapWeapon(snapshot.ActiveWeapon),
+            StatModifiers =
+            [
+                .. MapModifiers(snapshot.ActiveWeapon?.Modifiers ?? [], StatModifierSource.Weapon),
+                .. MapModifiers(
+                    snapshot.EquipmentModifiers.Select(equipped => equipped.Modifier),
+                    StatModifierSource.Equipment
+                ),
+            ],
             Items =
             [
                 .. snapshot.Consumables.Select(item => new CombatInventoryItem
@@ -126,6 +135,40 @@ public sealed class RewardsInventoryClient(
             instanceId,
             weapon.Name,
             weapon.BaseDamage
+        );
+    }
+
+    private static IEnumerable<StatModifier> MapModifiers(
+        IEnumerable<WeaponModifier?> modifiers,
+        StatModifierSource source
+    ) => modifiers.Select(modifier => MapModifier(modifier, source)).OfType<StatModifier>();
+
+    /// <returns>Null for a modifier Combat does not know how to apply: it must not block a combat.</returns>
+    private static StatModifier? MapModifier(WeaponModifier? modifier, StatModifierSource source)
+    {
+        FighterStat? stat = modifier?.Stat switch
+        {
+            ModifierStat.Attack => FighterStat.Attack,
+            ModifierStat.Defense => FighterStat.Defense,
+            ModifierStat.Speed => FighterStat.Speed,
+            _ => null,
+        };
+
+        if (
+            modifier is null
+            || stat is null
+            || modifier.Type is not (ModifierType.Flat or ModifierType.Percent)
+            || !double.IsFinite(modifier.Value)
+        )
+        {
+            return null;
+        }
+
+        return new StatModifier(
+            stat.Value,
+            modifier.Type == ModifierType.Percent,
+            modifier.Value,
+            source
         );
     }
 

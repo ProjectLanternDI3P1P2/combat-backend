@@ -1,3 +1,5 @@
+using Combat.Application.Models.HeroCombat;
+using Combat.Application.Services;
 using Combat.Domain.Entities;
 using Combat.Domain.Enums;
 using Combat.Domain.Exceptions;
@@ -446,6 +448,46 @@ public sealed class CombatInstanceEngineTests
     }
 
     [Fact]
+    public void Potion_OnAnEquippedHero_BoostsTheEquippedAttackThenGivesItBack()
+    {
+        Fighter hero = HeroWithASwordAndAStrengthVial();
+        Fighter monster = Monster(hp: 5000, attack: 1);
+        CombatInstance combat = Start([hero], [monster]);
+        // 18 from Player, (18 + 20 + 3) x 1.10 with the sword, then 45 x 1.20 with the vial.
+        const int equipped = 45;
+        const int boosted = 54;
+        Strike().Should().Be(DamageOf(equipped));
+
+        combat.Submit(
+            Action(hero, FightActionType.Item) with
+            {
+                ItemId = hero.Items.Single().ItemId,
+            },
+            _dice,
+            Now,
+            remainingQuantity: 0
+        );
+
+        int[] strikes = [Strike(), Strike(), Strike(), Strike()];
+
+        strikes
+            .Should()
+            .Equal(DamageOf(boosted), DamageOf(boosted), DamageOf(boosted), DamageOf(equipped));
+        hero.Effects.Should().BeEmpty();
+        hero.Stats.Attack.Should().Be(equipped, "a potion never changes the stats themselves");
+        hero.InitialState.BaseStats.Attack.Should().Be(18);
+
+        int Strike() =>
+            combat
+                .Submit(Action(hero, FightActionType.Attack, monster.FighterId), _dice, Now)
+                .Single(e => e.Type == FightEventType.Damaged && e.ActorId == hero.FighterId)
+                .Amount;
+
+        int DamageOf(int attack) =>
+            CombatInstance.CalculateDamage(attack, monster.Stats.Defense, 100, _dice);
+    }
+
+    [Fact]
     public void Potion_RequiresAnUnexpiredTurnAndConfirmationFromRewards()
     {
         var potion = new FighterItem(
@@ -522,6 +564,54 @@ public sealed class CombatInstanceEngineTests
             isFromMockedData: false,
             FighterVisual.Hero("warrior", 1, "bob1", 1)
         );
+
+    private static Fighter HeroWithASwordAndAStrengthVial()
+    {
+        Guid heroId = Guid.NewGuid();
+        return HeroFighterFactory.Create(
+            new HeroCombatData
+            {
+                Hero = new HeroCombatSnapshot
+                {
+                    HeroId = heroId,
+                    Name = "Aldric",
+                    Level = 3,
+                    CurrentHp = 120,
+                    MaxHp = 120,
+                    CurrentMana = 20,
+                    MaxMana = 20,
+                    Stats = new HeroCombatStats
+                    {
+                        Attack = 18,
+                        Defense = 12,
+                        Speed = 6,
+                    },
+                    Abilities = [],
+                },
+                Inventory = new CombatInventorySnapshot
+                {
+                    HeroId = heroId,
+                    ActiveWeapon = new FighterWeapon(Guid.NewGuid(), null, "Training sword", 20),
+                    StatModifiers =
+                    [
+                        new StatModifier(FighterStat.Attack, false, 3, StatModifierSource.Weapon),
+                        new StatModifier(FighterStat.Attack, true, 10, StatModifierSource.Weapon),
+                    ],
+                    Items =
+                    [
+                        new CombatInventoryItem
+                        {
+                            ItemId = Guid.NewGuid(),
+                            Name = "Strength vial",
+                            Category = "VIAL",
+                            Quantity = 1,
+                            Effects = [new ItemEffect(ItemEffectKind.BuffAttack, true, 20, 3)],
+                        },
+                    ],
+                },
+            }
+        );
+    }
 
     private static Fighter Monster(int hp = 30, int attack = 10, int defense = 10, int speed = 5) =>
         Fighter.CreateMonster(

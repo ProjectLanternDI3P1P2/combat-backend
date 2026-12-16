@@ -33,6 +33,12 @@ public sealed class CombatFighterRecord
     public int InitialDefense { get; set; }
     public int InitialSpeed { get; set; }
 
+    /// <summary>Stats before the modifiers of the equipment; the Initial ones include them.</summary>
+    public int BaseAttack { get; set; }
+    public int BaseDefense { get; set; }
+    public int BaseSpeed { get; set; }
+    public string StatModifiersJson { get; set; } = "[]";
+
     public string AbilitiesJson { get; set; } = "[]";
     public string ItemsJson { get; set; } = "[]";
     public string EffectsJson { get; set; } = "[]";

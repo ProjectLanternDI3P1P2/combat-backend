@@ -32,6 +32,7 @@ public sealed record FighterInitialState
         CurrentMana = currentMana;
         MaxMana = maxMana;
         Stats = stats;
+        BaseStats = stats;
         // Copied and wrapped so that neither the caller nor a consumer can alter the initial values.
         Abilities = abilities.ToList().AsReadOnly();
         Items = items.ToList().AsReadOnly();
@@ -43,7 +44,20 @@ public sealed record FighterInitialState
     public int MaxHp { get; }
     public int CurrentMana { get; }
     public int MaxMana { get; }
+
+    /// <summary>Stats the fighter enters the combat with, every modifier applied.</summary>
     public FighterStats Stats { get; }
+
+    /// <summary>Stats before any modifier; the same as <see cref="Stats"/> when there is none.</summary>
+    public FighterStats BaseStats { get; init; }
+
+    /// <summary>What turned <see cref="BaseStats"/> into <see cref="Stats"/>.</summary>
+    public IReadOnlyList<StatModifier> StatModifiers
+    {
+        get;
+        init => field = value.ToList().AsReadOnly();
+    } = [];
+
     public IReadOnlyList<FighterAbility> Abilities { get; }
     public IReadOnlyList<FighterItem> Items { get; }
     public IReadOnlyList<FighterEffect> Effects { get; }

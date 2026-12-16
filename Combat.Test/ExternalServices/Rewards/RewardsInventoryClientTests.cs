@@ -1,4 +1,6 @@
 using Combat.Application.Exceptions;
+using Combat.Domain.Enums;
+using Combat.Domain.ValueObjects;
 using Combat.Infrastructure.ExternalServices.Rewards;
 using FluentAssertions;
 using Grpc.Core;
@@ -81,6 +83,127 @@ public class RewardsInventoryClientTests
             exception.Should().BeSameAs(failure);
         else
             exception!.InnerException.Should().BeSameAs(failure);
+    }
+
+    [Fact]
+    public async Task GetCombatInventorySnapshot_ReadsTheModifiersOfTheWeaponAndTheOtherItems()
+    {
+        var reply = new CombatInventorySnapshot
+        {
+            ActiveWeapon = new CombatWeapon
+            {
+                ItemId = Guid.NewGuid().ToString(),
+                Name = "Sword",
+                BaseDamage = 20,
+                Modifiers =
+                {
+                    Modifier(ModifierStat.Attack, ModifierType.Flat, 3),
+                    Modifier(ModifierStat.Attack, ModifierType.Percent, 10),
+                },
+            },
+            EquipmentModifiers =
+            {
+                Equipped(Modifier(ModifierStat.Defense, ModifierType.Flat, 4)),
+                Equipped(Modifier(ModifierStat.Speed, ModifierType.Flat, -2)),
+            },
+        };
+
+        IReadOnlyList<StatModifier> modifiers = await ReadModifiersAsync(reply);
+
+        modifiers
+            .Should()
+            .Equal(
+                new StatModifier(FighterStat.Attack, false, 3, StatModifierSource.Weapon),
+                new StatModifier(FighterStat.Attack, true, 10, StatModifierSource.Weapon),
+                new StatModifier(FighterStat.Defense, false, 4, StatModifierSource.Equipment),
+                new StatModifier(FighterStat.Speed, false, -2, StatModifierSource.Equipment)
+            );
+    }
+
+    [Fact]
+    public async Task GetCombatInventorySnapshot_ArmorWithoutWeapon_KeepsTheArmorModifiers()
+    {
+        var reply = new CombatInventorySnapshot
+        {
+            EquipmentModifiers = { Equipped(Modifier(ModifierStat.Defense, ModifierType.Flat, 4)) },
+        };
+
+        IReadOnlyList<StatModifier> modifiers = await ReadModifiersAsync(reply);
+
+        modifiers.Should().ContainSingle().Which.Stat.Should().Be(FighterStat.Defense);
+    }
+
+    [Fact]
+    public async Task GetCombatInventorySnapshot_ModifiersCombatCannotApply_AreIgnored()
+    {
+        var reply = new CombatInventorySnapshot
+        {
+            EquipmentModifiers =
+            {
+                Equipped(Modifier(ModifierStat.Unspecified, ModifierType.Flat, 4)),
+                Equipped(Modifier(ModifierStat.Defense, ModifierType.Unspecified, 4)),
+                Equipped(Modifier((ModifierStat)99, ModifierType.Flat, 4)),
+                Equipped(Modifier(ModifierStat.Defense, ModifierType.Flat, double.NaN)),
+                Equipped(null),
+            },
+        };
+
+        IReadOnlyList<StatModifier> modifiers = await ReadModifiersAsync(reply);
+
+        modifiers.Should().BeEmpty();
+    }
+
+    private static WeaponModifier Modifier(ModifierStat stat, ModifierType type, double value) =>
+        new()
+        {
+            Stat = stat,
+            Type = type,
+            Value = value,
+        };
+
+    private static CombatEquipmentModifier Equipped(WeaponModifier? modifier) =>
+        new()
+        {
+            ItemId = Guid.NewGuid().ToString(),
+            RunItemId = Guid.NewGuid().ToString(),
+            Modifier = modifier,
+        };
+
+    private static async Task<IReadOnlyList<StatModifier>> ReadModifiersAsync(
+        CombatInventorySnapshot reply
+    )
+    {
+        Guid hero = Guid.NewGuid(),
+            run = Guid.NewGuid();
+        reply.HeroId = hero.ToString();
+        reply.RunId = run.ToString();
+        var rpc = new Mock<RewardCombatService.RewardCombatServiceClient>();
+        rpc.Setup(c =>
+                c.GetCombatInventorySnapshotAsync(
+                    It.IsAny<GetCombatInventorySnapshotRequest>(),
+                    null,
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                new AsyncUnaryCall<CombatInventorySnapshot>(
+                    Task.FromResult(reply),
+                    Task.FromResult(new Metadata()),
+                    () => Status.DefaultSuccess,
+                    () => new Metadata(),
+                    () => { }
+                )
+            );
+        var client = new RewardsInventoryClient(rpc.Object, new ConfigurationBuilder().Build());
+
+        return (
+            await client.GetCombatInventorySnapshotAsync(
+                hero,
+                run,
+                TestContext.Current.CancellationToken
+            )
+        ).StatModifiers;
     }
 
     private static AsyncUnaryCall<ConsumeCombatConsumableReply> ConsumeReply(
