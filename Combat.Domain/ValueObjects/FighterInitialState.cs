@@ -13,9 +13,7 @@ public sealed record FighterInitialState
         int maxMana,
         FighterStats stats,
         IEnumerable<FighterAbility> abilities,
-        IEnumerable<FighterItem> items,
-        IEnumerable<FighterEffect>? effects = null,
-        FighterWeapon? activeWeapon = null
+        IEnumerable<FighterItem> items
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHp);
@@ -26,7 +24,6 @@ public sealed record FighterInitialState
         ArgumentOutOfRangeException.ThrowIfGreaterThan(currentMana, maxMana);
         ArgumentNullException.ThrowIfNull(stats);
 
-        ActiveWeapon = activeWeapon;
         CurrentHp = currentHp;
         MaxHp = maxHp;
         CurrentMana = currentMana;
@@ -36,10 +33,9 @@ public sealed record FighterInitialState
         // Copied and wrapped so that neither the caller nor a consumer can alter the initial values.
         Abilities = abilities.ToList().AsReadOnly();
         Items = items.ToList().AsReadOnly();
-        Effects = (effects ?? []).ToList().AsReadOnly();
     }
 
-    public FighterWeapon? ActiveWeapon { get; }
+    public FighterWeapon? ActiveWeapon { get; init; }
     public int CurrentHp { get; }
     public int MaxHp { get; }
     public int CurrentMana { get; }
@@ -60,5 +56,11 @@ public sealed record FighterInitialState
 
     public IReadOnlyList<FighterAbility> Abilities { get; }
     public IReadOnlyList<FighterItem> Items { get; }
-    public IReadOnlyList<FighterEffect> Effects { get; }
+
+    /// <summary>Copied and wrapped so that neither the caller nor a consumer can alter the initial values.</summary>
+    public IReadOnlyList<FighterEffect> Effects
+    {
+        get;
+        init => field = value.ToList().AsReadOnly();
+    } = [];
 }

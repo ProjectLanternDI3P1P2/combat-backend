@@ -43,24 +43,14 @@ public sealed class HeroCombatDataProvider(
             hero = await heroTask;
             inventory = await inventoryTask;
         }
-        catch (HeroNotFoundException exception)
+        catch (HeroNotFoundException exception) when (LogNotFound(exception, heroId))
         {
-            logger.Warning(
-                exception,
-                "Combat data retrieval failed: hero {HeroId} was not found.",
-                heroId
-            );
-            throw;
+            throw; // Never reached: the filter only logs, the exception keeps propagating.
         }
         catch (ExternalServiceUnavailableException exception)
+            when (LogUnavailable(exception, heroId))
         {
-            logger.Error(
-                exception,
-                "Combat data retrieval failed for hero {HeroId}: {ServiceName} service unavailable.",
-                heroId,
-                exception.ServiceName
-            );
-            throw;
+            throw; // Never reached: the filter only logs, the exception keeps propagating.
         }
 
         HeroCombatData data = new() { Hero = hero, Inventory = inventory };
@@ -82,6 +72,27 @@ public sealed class HeroCombatDataProvider(
         return data;
     }
 
+    private bool LogNotFound(HeroNotFoundException exception, Guid heroId)
+    {
+        logger.Warning(
+            exception,
+            "Combat data retrieval failed: hero {HeroId} was not found.",
+            heroId
+        );
+        return false;
+    }
+
+    private bool LogUnavailable(ExternalServiceUnavailableException exception, Guid heroId)
+    {
+        logger.Error(
+            exception,
+            "Combat data retrieval failed for hero {HeroId}: {ServiceName} service unavailable.",
+            heroId,
+            exception.ServiceName
+        );
+        return false;
+    }
+
     private void EnsureUsable(Guid heroId, HeroCombatData data)
     {
         List<string> errors = [];
@@ -92,6 +103,32 @@ public sealed class HeroCombatDataProvider(
             errors.Add("Retrieved data does not belong to the requested hero.");
         }
 
+        ValidateVitals(hero, errors);
+
+        if (hero.Stats.Attack < 0 || hero.Stats.Defense < 0 || hero.Stats.Speed < 0)
+        {
+            errors.Add("Combat stats cannot be negative.");
+        }
+
+        ValidateAbilities(hero, errors);
+
+        if (data.Inventory.Items.Any(item => item.Quantity < 0))
+        {
+            errors.Add("Inventory item quantity cannot be negative.");
+        }
+
+        if (errors.Count == 0)
+        {
+            return;
+        }
+
+        var exception = new InvalidHeroCombatDataException(heroId, errors);
+        logger.Error(exception, "Combat data retrieved for hero {HeroId} is invalid.", heroId);
+        throw exception;
+    }
+
+    private static void ValidateVitals(HeroCombatSnapshot hero, List<string> errors)
+    {
         if (hero.MaxHp <= 0)
         {
             errors.Add("MaxHp must be greater than 0.");
@@ -106,12 +143,10 @@ public sealed class HeroCombatDataProvider(
         {
             errors.Add("CurrentMana must be between 0 and MaxMana.");
         }
+    }
 
-        if (hero.Stats.Attack < 0 || hero.Stats.Defense < 0 || hero.Stats.Speed < 0)
-        {
-            errors.Add("Combat stats cannot be negative.");
-        }
-
+    private static void ValidateAbilities(HeroCombatSnapshot hero, List<string> errors)
+    {
         HashSet<string> abilityCodes = new(StringComparer.Ordinal);
         foreach (HeroAbility ability in hero.Abilities)
         {
@@ -135,19 +170,5 @@ public sealed class HeroCombatDataProvider(
                 );
             }
         }
-
-        if (data.Inventory.Items.Any(item => item.Quantity < 0))
-        {
-            errors.Add("Inventory item quantity cannot be negative.");
-        }
-
-        if (errors.Count == 0)
-        {
-            return;
-        }
-
-        var exception = new InvalidHeroCombatDataException(heroId, errors);
-        logger.Error(exception, "Combat data retrieved for hero {HeroId} is invalid.", heroId);
-        throw exception;
     }
 }

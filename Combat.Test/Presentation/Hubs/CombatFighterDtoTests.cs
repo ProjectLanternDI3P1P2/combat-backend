@@ -69,7 +69,10 @@ public sealed class CombatFighterDtoTests
             Guid.NewGuid(),
             "Aldric",
             1,
-            new FighterInitialState(60, 60, 10, 10, new FighterStats(10, 5, 8), [], [], effects),
+            new FighterInitialState(60, 60, 10, 10, new FighterStats(10, 5, 8), [], [])
+            {
+                Effects = effects,
+            },
             isFromMockedData: false
         );
 }

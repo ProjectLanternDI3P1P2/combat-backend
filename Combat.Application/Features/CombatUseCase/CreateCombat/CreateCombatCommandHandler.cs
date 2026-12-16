@@ -146,6 +146,20 @@ public sealed class CreateCombatCommandHandler(
         return monsters;
     }
 
+    private bool LogInitializationFailure(Exception exception, Guid heroId)
+    {
+        if (exception is not OperationCanceledException)
+        {
+            logger.Error(
+                exception,
+                "Combat creation failed: hero {HeroId} could not be initialized.",
+                heroId
+            );
+        }
+
+        return false;
+    }
+
     private async Task<Fighter> InitializeHeroAsync(
         EncounterParticipant participant,
         Guid runId,
@@ -162,14 +176,9 @@ public sealed class CreateCombatCommandHandler(
                 cancellationToken
             );
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (LogInitializationFailure(exception, participant.HeroId))
         {
-            logger.Error(
-                exception,
-                "Combat creation failed: hero {HeroId} could not be initialized.",
-                participant.HeroId
-            );
-            throw;
+            throw; // Never reached: the filter only logs, the exception keeps propagating.
         }
     }
 

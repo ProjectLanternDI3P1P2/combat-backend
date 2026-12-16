@@ -36,8 +36,7 @@ public static class MonsterFighterFactory
             maxMana: 0,
             stats: new FighterStats(stats.Attack, stats.Defense, stats.Speed),
             abilities: [],
-            items: [],
-            effects: []
+            items: []
         );
 
         return Fighter.CreateMonster(

@@ -57,10 +57,10 @@ public static class HeroFighterFactory
                 item.Category,
                 item.Quantity,
                 item.Effects
-            )),
-            activeWeapon: data.Inventory.ActiveWeapon
+            ))
         )
         {
+            ActiveWeapon = data.Inventory.ActiveWeapon,
             BaseStats = baseStats,
             StatModifiers = modifiers,
         };

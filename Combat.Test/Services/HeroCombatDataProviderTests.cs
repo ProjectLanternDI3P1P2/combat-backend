@@ -202,7 +202,7 @@ public class HeroCombatDataProviderTests
     }
 
     [Theory]
-    [MemberData(nameof(InvalidHeroes))]
+    [MemberData(nameof(InvalidHeroes), DisableDiscoveryEnumeration = true)]
     public async Task GetAsync_InvalidHeroData_ThrowsInvalidHeroCombatDataException(
         HeroCombatSnapshot hero
     )

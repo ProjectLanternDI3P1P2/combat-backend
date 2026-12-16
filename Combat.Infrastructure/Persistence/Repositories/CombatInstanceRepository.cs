@@ -136,33 +136,36 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             record.InitialMaxMana,
             new FighterStats(record.InitialAttack, record.InitialDefense, record.InitialSpeed),
             Deserialize<FighterAbility>(record.AbilitiesJson),
-            Deserialize<FighterItem>(record.ItemsJson),
-            Deserialize<FighterEffect>(record.EffectsJson),
-            record.ActiveWeaponJson is null
-                ? null
-                : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions)
+            Deserialize<FighterItem>(record.ItemsJson)
         )
         {
+            Effects = Deserialize<FighterEffect>(record.EffectsJson),
+            ActiveWeapon = record.ActiveWeaponJson is null
+                ? null
+                : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions),
             BaseStats = new FighterStats(record.BaseAttack, record.BaseDefense, record.BaseSpeed),
             StatModifiers = Deserialize<StatModifier>(record.StatModifiersJson),
         };
 
         return Fighter.Rehydrate(
-            record.FighterId,
-            record.Type,
-            record.ExternalId,
-            record.Name,
-            record.Level,
-            initialState,
-            record.IsFromMockedData,
-            record.CurrentHp,
-            record.CurrentMana,
-            new FighterStats(record.Attack, record.Defense, record.Speed),
-            record.State,
-            Deserialize<FighterEffect>(record.EffectsJson),
-            DeserializeVisual(record.VisualJson),
-            record.IsDefending,
-            Deserialize<FighterItem>(record.ItemsJson)
+            new FighterSnapshot
+            {
+                FighterId = record.FighterId,
+                Type = record.Type,
+                ExternalId = record.ExternalId,
+                Name = record.Name,
+                Level = record.Level,
+                InitialState = initialState,
+                IsFromMockedData = record.IsFromMockedData,
+                CurrentHp = record.CurrentHp,
+                CurrentMana = record.CurrentMana,
+                CurrentStats = new FighterStats(record.Attack, record.Defense, record.Speed),
+                State = record.State,
+                Effects = Deserialize<FighterEffect>(record.EffectsJson),
+                Visual = DeserializeVisual(record.VisualJson),
+                IsDefending = record.IsDefending,
+                Items = Deserialize<FighterItem>(record.ItemsJson),
+            }
         );
     }
 

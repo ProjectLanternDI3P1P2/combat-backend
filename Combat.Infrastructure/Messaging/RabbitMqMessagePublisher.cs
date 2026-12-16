@@ -57,10 +57,13 @@ public sealed class RabbitMqMessagePublisher(
             cancellationToken: cancellationToken
         );
 
-        logger.LogInformation(
-            "Published integration message {MessageType} with id {MessageId}",
-            message.Type,
-            message.MessageId
-        );
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Published integration message {MessageType} with id {MessageId}",
+                message.Type,
+                message.MessageId
+            );
+        }
     }
 }
