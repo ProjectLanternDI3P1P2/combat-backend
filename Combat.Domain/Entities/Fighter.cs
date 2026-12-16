@@ -123,77 +123,62 @@ public sealed class Fighter
     }
 
     /// <summary>Rebuilds a fighter from its persisted state.</summary>
-    public static Fighter Rehydrate(
-        Guid fighterId,
-        FighterType type,
-        Guid externalId,
-        string name,
-        int level,
-        FighterInitialState initialState,
-        bool isFromMockedData,
-        int currentHp,
-        int currentMana,
-        FighterStats currentStats,
-        FighterState state,
-        IEnumerable<FighterEffect>? effects = null,
-        FighterVisual? visual = null,
-        bool isDefending = false,
-        IEnumerable<FighterItem>? items = null
-    )
+    public static Fighter Rehydrate(FighterSnapshot snapshot)
     {
-        ArgumentNullException.ThrowIfNull(currentStats);
-        ArgumentOutOfRangeException.ThrowIfNegative(currentHp);
-        ArgumentOutOfRangeException.ThrowIfNegative(currentMana);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(snapshot.CurrentStats);
+        ArgumentOutOfRangeException.ThrowIfNegative(snapshot.CurrentHp);
+        ArgumentOutOfRangeException.ThrowIfNegative(snapshot.CurrentMana);
 
-        if (currentHp > initialState.MaxHp)
+        if (snapshot.CurrentHp > snapshot.InitialState.MaxHp)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(currentHp),
+                nameof(snapshot.CurrentHp),
                 "Current HP cannot be greater than the maximum HP."
             );
         }
 
-        if (currentMana > initialState.MaxMana)
+        if (snapshot.CurrentMana > snapshot.InitialState.MaxMana)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(currentMana),
+                nameof(snapshot.CurrentMana),
                 "Current mana cannot be greater than the maximum mana."
             );
         }
 
         var fighter = new Fighter(
-            fighterId,
-            type,
-            externalId,
-            name,
-            level,
-            initialState
+            snapshot.FighterId,
+            snapshot.Type,
+            snapshot.ExternalId,
+            snapshot.Name,
+            snapshot.Level,
+            snapshot.InitialState
         )
         {
-            IsFromMockedData = isFromMockedData,
+            IsFromMockedData = snapshot.IsFromMockedData,
             Visual =
-                visual
+                snapshot.Visual
                 ?? new FighterVisual(
-                    type == FighterType.Hero ? FighterVisual.HeroKind : FighterVisual.MonsterKind
+                    snapshot.Type == FighterType.Hero ? FighterVisual.HeroKind : FighterVisual.MonsterKind
                 ),
-            CurrentHp = currentHp,
-            CurrentMana = currentMana,
-            Stats = currentStats,
+            CurrentHp = snapshot.CurrentHp,
+            CurrentMana = snapshot.CurrentMana,
+            Stats = snapshot.CurrentStats,
         };
 
-        fighter.State = currentHp == 0 ? FighterState.KnockedOut : state;
-        fighter.IsDefending = isDefending && !fighter.IsKnockedOut;
+        fighter.State = snapshot.CurrentHp == 0 ? FighterState.KnockedOut : snapshot.State;
+        fighter.IsDefending = snapshot.IsDefending && !fighter.IsKnockedOut;
 
-        if (items is not null)
+        if (snapshot.Items is not null)
         {
             fighter._items.Clear();
-            fighter._items.AddRange(items);
+            fighter._items.AddRange(snapshot.Items);
         }
 
-        if (effects is not null)
+        if (snapshot.Effects is not null)
         {
             fighter._effects.Clear();
-            fighter._effects.AddRange(effects);
+            fighter._effects.AddRange(snapshot.Effects);
         }
 
         return fighter;

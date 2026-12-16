@@ -146,21 +146,24 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         };
 
         return Fighter.Rehydrate(
-            record.FighterId,
-            record.Type,
-            record.ExternalId,
-            record.Name,
-            record.Level,
-            initialState,
-            record.IsFromMockedData,
-            record.CurrentHp,
-            record.CurrentMana,
-            new FighterStats(record.Attack, record.Defense, record.Speed),
-            record.State,
-            Deserialize<FighterEffect>(record.EffectsJson),
-            DeserializeVisual(record.VisualJson),
-            record.IsDefending,
-            Deserialize<FighterItem>(record.ItemsJson)
+            new FighterSnapshot
+            {
+                FighterId = record.FighterId,
+                Type = record.Type,
+                ExternalId = record.ExternalId,
+                Name = record.Name,
+                Level = record.Level,
+                InitialState = initialState,
+                IsFromMockedData = record.IsFromMockedData,
+                CurrentHp = record.CurrentHp,
+                CurrentMana = record.CurrentMana,
+                CurrentStats = new FighterStats(record.Attack, record.Defense, record.Speed),
+                State = record.State,
+                Effects = Deserialize<FighterEffect>(record.EffectsJson),
+                Visual = DeserializeVisual(record.VisualJson),
+                IsDefending = record.IsDefending,
+                Items = Deserialize<FighterItem>(record.ItemsJson),
+            }
         );
     }
 
