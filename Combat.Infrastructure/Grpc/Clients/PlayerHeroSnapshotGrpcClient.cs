@@ -76,13 +76,18 @@ public sealed class PlayerHeroSnapshotGrpcClient(
                 }),
             ],
             ClassCode = reply.ClassCode,
-            Appearance = reply.Appearance is null
-                ? null
-                : new HeroAppearanceSnapshot(
-                    reply.Appearance.SkinTone,
-                    reply.Appearance.HairStyle,
-                    reply.Appearance.HasHairColor ? reply.Appearance.HairColor : null
-                ),
+            Appearance = ToAppearance(reply.Appearance),
         };
+    }
+
+    private static HeroAppearanceSnapshot? ToAppearance(HeroAppearanceReply? appearance)
+    {
+        if (appearance is null)
+        {
+            return null;
+        }
+
+        int? hairColor = appearance.HasHairColor ? appearance.HairColor : null;
+        return new HeroAppearanceSnapshot(appearance.SkinTone, appearance.HairStyle, hairColor);
     }
 }

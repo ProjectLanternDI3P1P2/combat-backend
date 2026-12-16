@@ -116,9 +116,11 @@ public sealed class CombatInstanceRepositoryTests
             maxMana: 50,
             stats: new FighterStats(10, 5, 8),
             abilities: [new FighterAbility("strike", "Strike", 5, "SingleEnemy", 150)],
-            items: [new FighterItem(Guid.NewGuid(), "Health Potion", "Consumable", 2)],
-            activeWeapon: new FighterWeapon(Guid.NewGuid(), null, "Sword", 20)
-        );
+            items: [new FighterItem(Guid.NewGuid(), "Health Potion", "Consumable", 2)]
+        )
+        {
+            ActiveWeapon = new FighterWeapon(Guid.NewGuid(), null, "Sword", 20),
+        };
         var monsterState = new FighterInitialState(
             currentHp: 20,
             maxHp: 20,
