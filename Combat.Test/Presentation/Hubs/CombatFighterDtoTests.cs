@@ -19,7 +19,7 @@ public sealed class CombatFighterDtoTests
         var debuff = new FighterEffect(Guid.NewGuid(), "Curse", FighterEffectKind.Debuff);
 
         CombatFighterDto dto = CombatFighterDto.From(
-            CombatFighterView.From(Hero(buff, debuff), null)
+            CombatFighterView.From(Hero(buff, debuff), null, null)
         );
 
         dto.Effects.Should()
@@ -31,7 +31,10 @@ public sealed class CombatFighterDtoTests
 
     [Fact]
     public void From_FighterWithoutEffect_SendsAnEmptyList() =>
-        CombatFighterDto.From(CombatFighterView.From(Hero(), null)).Effects.Should().BeEmpty();
+        CombatFighterDto
+            .From(CombatFighterView.From(Hero(), null, null))
+            .Effects.Should()
+            .BeEmpty();
 
     [Fact]
     public void From_EquippedHero_SendsTheBaseStatsAndTheBonusesNextToTheEffectiveStats()
@@ -48,7 +51,7 @@ public sealed class CombatFighterDtoTests
         };
         Fighter hero = Fighter.CreateHero(Guid.NewGuid(), "Aldric", 1, state, false);
 
-        CombatFighterDto dto = CombatFighterDto.From(CombatFighterView.From(hero, null));
+        CombatFighterDto dto = CombatFighterDto.From(CombatFighterView.From(hero, null, null));
 
         (dto.Attack, dto.Defense, dto.Speed).Should().Be((45, 5, 4));
         dto.BaseStats.Should().Be(new CombatStatsDto(18, 5, 6));
@@ -70,7 +73,7 @@ public sealed class CombatFighterDtoTests
     [Fact]
     public void From_FighterWithoutBonus_SendsItsStatsAsBaseStats()
     {
-        CombatFighterDto dto = CombatFighterDto.From(CombatFighterView.From(Hero(), null));
+        CombatFighterDto dto = CombatFighterDto.From(CombatFighterView.From(Hero(), null, null));
 
         dto.BaseStats.Should().Be(new CombatStatsDto(10, 5, 8));
         dto.Bonuses.Should().BeEmpty();
@@ -111,6 +114,8 @@ public sealed class CombatFighterDtoTests
         fighters[0].GetProperty("dodgeChance").ValueKind.Should().Be(JsonValueKind.Null);
         fighters[1].GetProperty("criticalChance").GetInt32().Should().Be(15);
         fighters[1].GetProperty("dodgeChance").GetInt32().Should().Be(4);
+        fighters[0].GetProperty("heroDodgeChance").ValueKind.Should().Be(JsonValueKind.Null);
+        fighters[1].GetProperty("heroDodgeChance").GetInt32().Should().Be(6);
     }
 
     private static Fighter Hero(params FighterEffect[] effects) =>

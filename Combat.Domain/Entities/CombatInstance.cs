@@ -394,14 +394,27 @@ public sealed class CombatInstance
     public int? DodgeChanceOf(Fighter target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return
-            !target.IsHero
-            && !target.IsKnockedOut
-            && ActiveFighterId is { } activeId
-            && Find(activeId) is { IsHero: true } hero
-            ? MissChance(hero, target)
-            : null;
+        return ActiveHeroFacing(target) is { } hero ? MissChance(hero, target) : null;
     }
+
+    /// <summary>
+    /// Chance, in percent, that this monster's blow misses the active hero. Given without guard:
+    /// the guard of the hero ends when its turn starts.
+    /// </summary>
+    /// <returns>Null for a hero, for a knocked-out fighter and when no hero is active.</returns>
+    public int? HeroDodgeChanceOf(Fighter monster)
+    {
+        ArgumentNullException.ThrowIfNull(monster);
+        return ActiveHeroFacing(monster) is { } hero ? MissChance(monster, hero) : null;
+    }
+
+    private Fighter? ActiveHeroFacing(Fighter monster) =>
+        !monster.IsHero
+        && !monster.IsKnockedOut
+        && ActiveFighterId is { } activeId
+        && Find(activeId) is { IsHero: true } hero
+            ? hero
+            : null;
 
     /// <summary>A faster target sidesteps more often; a guarding one does not try.</summary>
     private static int MissChance(Fighter attacker, Fighter target) =>

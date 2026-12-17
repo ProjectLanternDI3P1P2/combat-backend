@@ -601,6 +601,36 @@ public sealed class CombatInstanceEngineTests
         }
     }
 
+    [Theory]
+    [InlineData(10, 10, 5)]
+    [InlineData(17, 10, 12)]
+    [InlineData(10, 12, 3)]
+    [InlineData(5, 40, 3)]
+    [InlineData(20, 5, 20)]
+    [InlineData(60, 5, 20)]
+    public void HeroDodgeChanceOf_StandingMonster_IsTheChanceItsStrikeRolls(
+        int heroSpeed,
+        int monsterSpeed,
+        int expected
+    )
+    {
+        MonsterMisses(roll: expected).Should().BeTrue();
+        MonsterMisses(roll: expected + 1).Should().BeFalse();
+
+        bool MonsterMisses(int roll)
+        {
+            Fighter hero = Hero(speed: heroSpeed);
+            Fighter monster = Monster(hp: 500, speed: monsterSpeed);
+            CombatInstance combat = Start([hero], [monster]);
+            combat.ActiveFighterId.Should().Be(hero.FighterId);
+            combat.HeroDodgeChanceOf(monster).Should().Be(expected);
+
+            return combat
+                .Submit(Action(hero, FightActionType.Pass), new MiddleDice(roll), Now)
+                .Any(e => e.Type == FightEventType.Missed && e.ActorId == monster.FighterId);
+        }
+    }
+
     [Fact]
     public void DodgeChanceOf_HeroOrKnockedOutMonster_IsNull()
     {
@@ -615,6 +645,9 @@ public sealed class CombatInstanceEngineTests
         combat.DodgeChanceOf(hero).Should().BeNull();
         combat.DodgeChanceOf(fallen).Should().BeNull();
         combat.DodgeChanceOf(standing).Should().NotBeNull();
+        combat.HeroDodgeChanceOf(hero).Should().BeNull();
+        combat.HeroDodgeChanceOf(fallen).Should().BeNull();
+        combat.HeroDodgeChanceOf(standing).Should().NotBeNull();
     }
 
     [Fact]
@@ -629,6 +662,7 @@ public sealed class CombatInstanceEngineTests
         combat.ActiveFighterId.Should().BeNull();
         monster.IsKnockedOut.Should().BeFalse();
         combat.DodgeChanceOf(monster).Should().BeNull();
+        combat.HeroDodgeChanceOf(monster).Should().BeNull();
     }
 
     private CombatInstance Start(
