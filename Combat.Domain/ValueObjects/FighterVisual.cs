@@ -18,14 +18,18 @@ public sealed record FighterVisual(
     public const string HeroKind = "hero";
     public const string MonsterKind = "monster";
 
+    /// <summary>Player code, "female" or "male"; null for a monster or an older combat.</summary>
+    public string? Gender { get; init; }
+
     public bool HasAppearance => SkinTone is not null && HairStyle is not null;
 
     public static FighterVisual Hero(
         string classCode,
         int? skinTone,
         string? hairStyle,
-        int? hairColor
-    ) => new(HeroKind, classCode, skinTone, hairStyle, hairColor);
+        int? hairColor,
+        string? gender = null
+    ) => new(HeroKind, classCode, skinTone, hairStyle, hairColor) { Gender = gender };
 
     public static FighterVisual Monster(string spriteKey, bool isBoss) =>
         new(MonsterKind, SpriteKey: spriteKey, IsBoss: isBoss);

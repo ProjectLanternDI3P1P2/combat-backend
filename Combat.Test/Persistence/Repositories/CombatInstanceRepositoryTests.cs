@@ -61,6 +61,7 @@ public sealed class CombatInstanceRepositoryTests
         hero.CurrentMana.Should().Be(50);
         hero.MaxMana.Should().Be(50);
         hero.Stats.Attack.Should().Be(10);
+        hero.Visual.Should().Be(FighterVisual.Hero("warrior", 2, "dap1", 5, "male"));
         hero.Abilities.Should().ContainSingle();
         hero.Items.Should().ContainSingle().Which.Quantity.Should().Be(2);
         hero.InitialState.ActiveWeapon.Should()
@@ -168,7 +169,14 @@ public sealed class CombatInstanceRepositoryTests
             Guid.NewGuid(),
             EncounterType.Enemy,
             [
-                Fighter.CreateHero(Guid.NewGuid(), "Aldric", 3, heroState, false),
+                Fighter.CreateHero(
+                    Guid.NewGuid(),
+                    "Aldric",
+                    3,
+                    heroState,
+                    false,
+                    FighterVisual.Hero("warrior", 2, "dap1", 5, "male")
+                ),
                 Fighter.CreateMonster(Guid.NewGuid(), "Cave Goblin", 1, monsterState),
             ],
             DateTimeOffset.UtcNow

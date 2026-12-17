@@ -59,6 +59,25 @@ public sealed class HeroFighterFactoryTests
     private static FighterWeapon Sword(int baseDamage) =>
         new(Guid.NewGuid(), null, "Sword", baseDamage);
 
+    [Fact]
+    public void Create_HeroWithALook_PassesItsCodesOn()
+    {
+        HeroCombatData data = Data(weapon: null, []);
+
+        Fighter fighter = HeroFighterFactory.Create(
+            data with
+            {
+                Hero = data.Hero with
+                {
+                    ClassCode = "mage",
+                    Appearance = new HeroAppearanceSnapshot(2, "dap1", 5, "male"),
+                },
+            }
+        );
+
+        fighter.Visual.Should().Be(FighterVisual.Hero("mage", 2, "dap1", 5, "male"));
+    }
+
     private static HeroCombatData Data(
         FighterWeapon? weapon,
         IReadOnlyList<StatModifier> modifiers

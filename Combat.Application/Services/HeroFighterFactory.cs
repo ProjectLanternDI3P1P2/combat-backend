@@ -69,7 +69,8 @@ public static class HeroFighterFactory
             hero.ClassCode,
             hero.Appearance?.SkinTone,
             hero.Appearance?.HairStyle,
-            hero.Appearance?.HairColor
+            hero.Appearance?.HairColor,
+            hero.Appearance?.Gender
         );
 
         return Fighter.CreateHero(
