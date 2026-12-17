@@ -88,6 +88,12 @@ public sealed class PlayerHeroSnapshotGrpcClient(
         }
 
         int? hairColor = appearance.HasHairColor ? appearance.HairColor : null;
-        return new HeroAppearanceSnapshot(appearance.SkinTone, appearance.HairStyle, hairColor);
+        string? gender = string.IsNullOrWhiteSpace(appearance.Gender) ? null : appearance.Gender;
+        return new HeroAppearanceSnapshot(
+            appearance.SkinTone,
+            appearance.HairStyle,
+            hairColor,
+            gender
+        );
     }
 }

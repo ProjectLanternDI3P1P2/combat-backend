@@ -39,6 +39,19 @@ public sealed class PlayerHeroSnapshotGrpcClientTests
         hero.Abilities.Should().ContainSingle(ability => ability.Code == "strike");
         hero.Appearance.Should().NotBeNull();
         hero.Appearance!.HairColor.Should().Be(3);
+        hero.Appearance.Gender.Should().Be("male");
+    }
+
+    [Fact]
+    public async Task GetCombatantSnapshotAsync_OlderPlayer_LeavesTheGenderEmpty()
+    {
+        CombatantSnapshotReply reply = Reply(withAppearance: true, hairColor: 3);
+        reply.Appearance.Gender = string.Empty;
+        SetupReply(reply);
+
+        HeroCombatSnapshot hero = await _client.GetCombatantSnapshotAsync(_heroId, _token);
+
+        hero.Appearance!.Gender.Should().BeNull("the client then draws its default look");
     }
 
     [Fact]
@@ -115,6 +128,7 @@ public sealed class PlayerHeroSnapshotGrpcClientTests
                 HeroId = _heroId.ToString(),
                 SkinTone = 2,
                 HairStyle = "bob1",
+                Gender = "male",
             };
             if (hairColor is { } color)
             {

@@ -56,6 +56,13 @@ public sealed class CombatFighterDtoTests
     }
 
     [Fact]
+    public void From_HeroWithALook_SendsItsCodes() =>
+        CombatVisualDto
+            .From(FighterVisual.Hero("warrior", 2, "dap1", 5, "male"))
+            .Appearance.Should()
+            .Be(new CombatAppearanceDto(2, "dap1", 5, "male"));
+
+    [Fact]
     public void From_FighterWithoutBonus_SendsItsStatsAsBaseStats()
     {
         CombatFighterDto dto = CombatFighterDto.From(CombatFighterView.From(Hero()));

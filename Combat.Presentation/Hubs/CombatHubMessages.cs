@@ -233,7 +233,8 @@ public sealed record CombatVisualDto(
                 ? new CombatAppearanceDto(
                     visual.SkinTone!.Value,
                     visual.HairStyle!,
-                    visual.HairColor
+                    visual.HairColor,
+                    visual.Gender
                 )
                 : null,
             visual.SpriteKey,
@@ -241,7 +242,12 @@ public sealed record CombatVisualDto(
         );
 }
 
-public sealed record CombatAppearanceDto(int SkinTone, string HairStyle, int? HairColor);
+public sealed record CombatAppearanceDto(
+    int SkinTone,
+    string HairStyle,
+    int? HairColor,
+    string? Gender
+);
 
 /// <param name="Type">camelCase event type, e.g. "attacked", "damaged", "knockedOut".</param>
 public sealed record CombatEventDto(
