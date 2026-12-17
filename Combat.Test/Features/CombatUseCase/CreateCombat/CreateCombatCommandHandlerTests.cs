@@ -131,8 +131,23 @@ public sealed class CreateCombatCommandHandlerTests
             TestContext.Current.CancellationToken
         );
 
-        // Base 20, +2 per floor above the first, one player.
-        Monster(result).MaxHp.Should().Be(24);
+        // Base 20, +7 % per floor above the first, one player: 20 x 1.14 = 22.8.
+        Monster(result).MaxHp.Should().Be(23);
+    }
+
+    [Fact]
+    public async Task Handle_SecondDungeonLevel_MonstersGrowByOneNewGamePlus()
+    {
+        CreateCombatResult result = await _handler.Handle(
+            Command(monsters: 1, floor: 3) with
+            {
+                DungeonLevel = 2,
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        // 20 x 1.14 x 1.20 = 27.36.
+        Monster(result).MaxHp.Should().Be(27);
     }
 
     [Fact]

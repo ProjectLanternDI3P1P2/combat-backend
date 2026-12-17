@@ -46,7 +46,7 @@ public sealed class GenerateMonsterCommandHandler(
             request.IdempotencyKey,
             request.Floor,
             request.PlayerCount,
-            options.Value.StatIncreasePerFloor,
+            options.Value.FloorStatPercent,
             options.Value.AdditionalPlayerStatMultiplier
         );
 

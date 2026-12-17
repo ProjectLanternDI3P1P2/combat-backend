@@ -10,6 +10,7 @@ namespace Combat.Application.Features.CombatUseCase.CreateCombat;
 /// <param name="Floor">1-based floor of the encounter.</param>
 /// <param name="Participants">Heroes of the party, at least one.</param>
 /// <param name="Monsters">One entry per engaged Dungeon mob, at least one.</param>
+/// <param name="DungeonLevel">1-based dungeon level of the run; NG+ is this level minus one.</param>
 public sealed record CreateCombatCommand(
     Guid SessionId,
     Guid EncounterId,
@@ -19,7 +20,8 @@ public sealed record CreateCombatCommand(
     int Floor,
     int RoomId,
     IReadOnlyList<EncounterParticipant> Participants,
-    IReadOnlyList<EncounterMonster> Monsters
+    IReadOnlyList<EncounterMonster> Monsters,
+    int DungeonLevel = 1
 ) : ICommand<CreateCombatResult>;
 
 /// <param name="CurrentHp">Hit points the hero still has in the run; null: full.</param>

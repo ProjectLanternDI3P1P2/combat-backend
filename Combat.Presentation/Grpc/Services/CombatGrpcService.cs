@@ -63,7 +63,8 @@ public sealed class CombatGrpcService(IMediator mediator, ILogger logger)
                 request.Floor,
                 request.RoomId,
                 participants,
-                monsters
+                monsters,
+                request.HasDungeonLevel ? request.DungeonLevel : 1
             ),
             context.CancellationToken
         );

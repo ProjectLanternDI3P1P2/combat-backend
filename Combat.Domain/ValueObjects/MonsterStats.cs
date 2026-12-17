@@ -1,6 +1,6 @@
 namespace Combat.Domain.ValueObjects;
 
-/// <summary>Combat statistics of a monster once the floor and the party size are applied.</summary>
+/// <summary>Combat statistics of a monster once the floor, the NG+ and the party size are applied.</summary>
 public sealed record MonsterStats
 {
     public MonsterStats(int health, int attack, int defense, int speed)
