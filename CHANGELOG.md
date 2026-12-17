@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.5.0...v1.6.0) (2026-12-17)
+
+
+### Added
+
+* **hero:** send the gender of a hero with its look ([45a9442](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/45a94427276c6973257d43fbf7ea3fcf6b35667c))
+* **hero:** send the gender of a hero with its look ([56a8615](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/56a8615a09f887fae1e752b49ac84e029142af1b))
+
 ## [1.5.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.4.0...v1.5.0) (2026-12-16)
 
 
