@@ -1,4 +1,5 @@
 using Combat.Domain.Enums;
+using Combat.Domain.ValueObjects;
 
 namespace Combat.Domain.Entities;
 
@@ -19,4 +20,7 @@ public class MonsterDefinition
     public int BaseDefense { get; set; }
 
     public int BaseSpeed { get; set; }
+
+    /// <summary>Chance, in percent, that a blow of the monster is critical. It never scales.</summary>
+    public int CriticalChance { get; set; } = FighterInitialState.DefaultCriticalChance;
 }

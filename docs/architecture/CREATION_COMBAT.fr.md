@@ -57,11 +57,14 @@ remainingTurns? }` (`Buff`, `Debuff`, `StatusEffect`).
 Ses `attack`, `defense` et `speed` sont les valeurs effectives, équipement et potions
 compris. `baseStats { attack, defense, speed }` donne les valeurs de départ et
 `bonuses[] { source, stat, type, value }` ce que l'équipement y ajoute.
+`criticalChance` est sa chance de coup critique, en pourcentage. `dodgeChance` est la chance,
+en pourcentage, que le coup du héros actif manque ce monstre ; il vaut `null` pour un héros, un
+participant hors combat ou quand aucun héros n'est actif.
 `JoinCombat` renvoie l'état à l'appelant et envoie le même état aux autres clients
 de la room par `CombatStateChanged`.
 Le moteur reprend les règles de la boucle de combat : initiative par vitesse,
 une action par tour, tours des monstres joués par le serveur, esquive,
-critique (10 %, x1,5), défense (-50 %). Il n'y a pas de fuite : un combat se termine par une victoire
+critique (10 % pour un héros, chance propre à chaque monstre, x1,5), défense (-50 %). Il n'y a pas de fuite : un combat se termine par une victoire
 ou une défaite, et une demande de fuite est refusée sans rien modifier.
 Le timer est **paresseux** : un tour dont l'échéance est passée est passé au
 prochain `JoinCombat` ou à la prochaine commande. `GET /api/v1/combats/{id}`

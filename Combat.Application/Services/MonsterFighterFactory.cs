@@ -37,7 +37,10 @@ public static class MonsterFighterFactory
             stats: new FighterStats(stats.Attack, stats.Defense, stats.Speed),
             abilities: [],
             items: []
-        );
+        )
+        {
+            CriticalChance = definition.CriticalChance,
+        };
 
         return Fighter.CreateMonster(
             elementId,

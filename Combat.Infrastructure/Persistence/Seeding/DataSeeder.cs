@@ -40,63 +40,63 @@ public static class DataSeeder
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb201",
                 "Cave Goblin",
                 MonsterClass.Ordinary,
-                new BaseStats(22, 12, 6, 9),
+                new BaseStats(22, 12, 6, 9, 10),
                 "cave-goblin"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb202",
                 "Moss Wolf",
                 MonsterClass.Ordinary,
-                new BaseStats(18, 13, 3, 13),
+                new BaseStats(18, 13, 3, 13, 15),
                 "moss-wolf"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb203",
                 "Skeleton Scout",
                 MonsterClass.Ordinary,
-                new BaseStats(26, 14, 5, 6),
+                new BaseStats(26, 14, 5, 6, 5),
                 "skeleton-scout"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb204",
                 "Ash Ogre",
                 MonsterClass.SubBoss,
-                new BaseStats(15, 15, 15, 15),
+                new BaseStats(15, 15, 15, 15, 5),
                 "ash-ogre"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb205",
                 "Crypt Warden",
                 MonsterClass.SubBoss,
-                new BaseStats(15, 15, 15, 15),
+                new BaseStats(15, 15, 15, 15, 5),
                 "crypt-warden"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb206",
                 "Thorn Matriarch",
                 MonsterClass.SubBoss,
-                new BaseStats(15, 15, 15, 15),
+                new BaseStats(15, 15, 15, 15, 10),
                 "thorn-matriarch"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb207",
                 "Magma Behemoth",
                 MonsterClass.Boss,
-                new BaseStats(130, 22, 10, 6),
+                new BaseStats(130, 22, 10, 6, 5),
                 "magma-behemoth"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb208",
                 "Crypt Sovereign",
                 MonsterClass.Boss,
-                new BaseStats(110, 24, 8, 9),
+                new BaseStats(110, 24, 8, 9, 15),
                 "crypt-sovereign"
             ),
             CreateDefinition(
                 "0d89a169-cfa8-4c0f-8e27-59e1cedbb209",
                 "Abyssal Tyrant",
                 MonsterClass.Boss,
-                new BaseStats(120, 20, 12, 8),
+                new BaseStats(120, 20, 12, 8, 10),
                 "abyssal-tyrant"
             ),
         ];
@@ -120,12 +120,20 @@ public static class DataSeeder
             BaseAttack = stats.Attack,
             BaseDefense = stats.Defense,
             BaseSpeed = stats.Speed,
+            CriticalChance = stats.CriticalChance,
         };
     }
 
     /// <summary>
     /// Base statistics before the floor and party-size scaling. Balanced against the hero
     /// formulas of Player (docs/player/combatant_snapshot.en.md in player-backend).
+    /// The critical chance, in percent, is not scaled.
     /// </summary>
-    private sealed record BaseStats(int Health, int Attack, int Defense, int Speed);
+    private sealed record BaseStats(
+        int Health,
+        int Attack,
+        int Defense,
+        int Speed,
+        int CriticalChance
+    );
 }

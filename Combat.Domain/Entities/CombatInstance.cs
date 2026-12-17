@@ -26,7 +26,6 @@ public sealed class CombatInstance
     /// <summary>Defense that halves the damage of an attack: damage x 50 / (50 + defense).</summary>
     private const int DefenseScale = 50;
 
-    private const int CriticalChancePercent = 10;
     private const int CriticalDamagePercent = 150;
 
     /// <summary>Chance to miss between equally fast fighters; each point of speed moves it by 1%.</summary>
@@ -390,6 +389,30 @@ public sealed class CombatInstance
         return Math.Max(1, (int)Math.Round(raw * variance));
     }
 
+    /// <summary>Chance, in percent, that the active hero's blow misses this monster.</summary>
+    /// <returns>Null for a hero, for a knocked-out fighter and when no hero is active.</returns>
+    public int? DodgeChanceOf(Fighter target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return
+            !target.IsHero
+            && !target.IsKnockedOut
+            && ActiveFighterId is { } activeId
+            && Find(activeId) is { IsHero: true } hero
+            ? MissChance(hero, target)
+            : null;
+    }
+
+    /// <summary>A faster target sidesteps more often; a guarding one does not try.</summary>
+    private static int MissChance(Fighter attacker, Fighter target) =>
+        target.IsDefending
+            ? 0
+            : Math.Clamp(
+                BaseMissChancePercent + target.Stats.Speed - attacker.Stats.Speed,
+                MinMissChancePercent,
+                MaxMissChancePercent
+            );
+
     private List<FightEvent> EventsOf(ProcessedCommand command) =>
         _events
             .Where(fightEvent =>
@@ -598,13 +621,7 @@ public sealed class CombatInstance
         IDice dice
     )
     {
-        // A faster target sidesteps more often; a guarding one does not try.
-        int missChance = Math.Clamp(
-            BaseMissChancePercent + target.Stats.Speed - attacker.Stats.Speed,
-            MinMissChancePercent,
-            MaxMissChancePercent
-        );
-        if (!target.IsDefending && dice.Chance(missChance))
+        if (dice.Chance(MissChance(attacker, target)))
         {
             Record(produced, FightEventType.Missed, attacker, target);
             return;
@@ -616,7 +633,7 @@ public sealed class CombatInstance
             powerPercent,
             dice
         );
-        bool isCritical = dice.Chance(CriticalChancePercent);
+        bool isCritical = dice.Chance(attacker.CriticalChance);
         if (isCritical)
         {
             damage = damage * CriticalDamagePercent / 100;

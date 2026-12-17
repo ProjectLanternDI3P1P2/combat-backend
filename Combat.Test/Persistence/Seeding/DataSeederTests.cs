@@ -47,6 +47,35 @@ public sealed class DataSeederTests
             .OnlyContain(definition => definition.BaseHealth >= 100);
     }
 
+    [Fact]
+    public async Task SeedAsync_EmptyTable_GivesEachDefinitionItsCriticalChance()
+    {
+        await using CombatDbContext context = CreateInMemoryDbContext();
+
+        await DataSeeder.SeedAsync(context, TestContext.Current.CancellationToken);
+
+        context
+            .MonsterDefinitions.ToDictionary(
+                definition => definition.Name,
+                definition => definition.CriticalChance
+            )
+            .Should()
+            .BeEquivalentTo(
+                new Dictionary<string, int>
+                {
+                    ["Cave Goblin"] = 10,
+                    ["Moss Wolf"] = 15,
+                    ["Skeleton Scout"] = 5,
+                    ["Ash Ogre"] = 5,
+                    ["Crypt Warden"] = 5,
+                    ["Thorn Matriarch"] = 10,
+                    ["Magma Behemoth"] = 5,
+                    ["Crypt Sovereign"] = 15,
+                    ["Abyssal Tyrant"] = 10,
+                }
+            );
+    }
+
     private static CombatDbContext CreateInMemoryDbContext()
     {
         var options = new DbContextOptionsBuilder<CombatDbContext>()

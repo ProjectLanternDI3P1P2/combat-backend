@@ -40,7 +40,11 @@ public sealed record CombatView(
             combat.TurnDeadline,
             combat.TurnDurationSeconds,
             combat.UpcomingTurns(),
-            [.. combat.Fighters.Select(CombatFighterView.From)],
+            [
+                .. combat.Fighters.Select(fighter =>
+                    CombatFighterView.From(fighter, combat.DodgeChanceOf(fighter))
+                ),
+            ],
             combat.Events
         );
     }
@@ -67,10 +71,12 @@ public sealed record CombatFighterView(
     FighterWeapon? ActiveWeapon,
     IReadOnlyList<FighterItem> Items,
     FighterStats BaseStats,
-    IReadOnlyList<StatModifier> StatModifiers
+    IReadOnlyList<StatModifier> StatModifiers,
+    int CriticalChance,
+    int? DodgeChance
 )
 {
-    public static CombatFighterView From(Fighter fighter) =>
+    public static CombatFighterView From(Fighter fighter, int? dodgeChance) =>
         new(
             fighter.FighterId,
             fighter.Type,
@@ -96,6 +102,8 @@ public sealed record CombatFighterView(
                 ),
             ],
             fighter.InitialState.BaseStats,
-            fighter.InitialState.StatModifiers
+            fighter.InitialState.StatModifiers,
+            fighter.CriticalChance,
+            dodgeChance
         );
 }

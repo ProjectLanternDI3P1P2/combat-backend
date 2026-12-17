@@ -37,6 +37,7 @@ public sealed class CombatFighterRecord
     public int BaseAttack { get; set; }
     public int BaseDefense { get; set; }
     public int BaseSpeed { get; set; }
+    public int CriticalChance { get; set; }
     public string StatModifiersJson { get; set; } = "[]";
 
     public string AbilitiesJson { get; set; } = "[]";
