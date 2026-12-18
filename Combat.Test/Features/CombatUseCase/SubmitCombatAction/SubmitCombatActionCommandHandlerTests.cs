@@ -21,6 +21,7 @@ public sealed class SubmitCombatActionCommandHandlerTests
     private readonly SubmitCombatActionCommandHandler _handler;
     private readonly CombatInstance _combat;
     private readonly Fighter _hero;
+    private readonly Guid _owner = Guid.NewGuid();
     private readonly SubmitCombatActionCommand _command;
 
     public SubmitCombatActionCommandHandlerTests()
@@ -45,6 +46,7 @@ public sealed class SubmitCombatActionCommandHandlerTests
             isFromMockedData: false,
             FighterVisual.Hero("warrior", 1, "bob1", 1)
         );
+        _hero.AssignOwner(_owner);
         var monster = Fighter.CreateMonster(
             Guid.NewGuid(),
             "Goblin",
@@ -67,6 +69,7 @@ public sealed class SubmitCombatActionCommandHandlerTests
             _combat.CombatId,
             Guid.NewGuid(),
             _hero.FighterId,
+            _owner,
             FightActionType.Item,
             _hero.FighterId,
             null,
@@ -156,5 +159,56 @@ public sealed class SubmitCombatActionCommandHandlerTests
         _hero.Items.Single().Quantity.Should().Be(2);
         _combat.ProcessedCommands.Should().NotContainKey(_command.CommandId);
         _repository.Verify(repo => repo.UpdateAsync(_combat, _token), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_HeroOfAnotherPlayer_IsDeniedAndChangesNothing()
+    {
+        var act = () => _handler.Handle(_command with { CallerPlayerId = Guid.NewGuid() }, _token);
+
+        await act.Should().ThrowAsync<CombatAccessDeniedException>();
+        _inventory.VerifyNoOtherCalls();
+        _hero.Items.Single().Quantity.Should().Be(2);
+        _repository.Verify(repo => repo.UpdateAsync(_combat, _token), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ActorThatIsAMonster_IsDenied()
+    {
+        Guid monsterId = _combat.Fighters.Single(fighter => !fighter.IsHero).FighterId;
+
+        var act = () => _handler.Handle(_command with { ActorId = monsterId }, _token);
+
+        await act.Should().ThrowAsync<CombatAccessDeniedException>();
+        _repository.Verify(repo => repo.UpdateAsync(_combat, _token), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownActor_IsDeniedLikeAForeignOne()
+    {
+        var act = () => _handler.Handle(_command with { ActorId = Guid.NewGuid() }, _token);
+
+        await act.Should().ThrowAsync<CombatAccessDeniedException>();
+    }
+
+    [Fact]
+    public async Task Handle_ReplayFromAnotherPlayer_IsDeniedToo()
+    {
+        _inventory
+            .Setup(client =>
+                client.ConsumeAsync(
+                    _hero.ExternalId,
+                    _combat.RunId,
+                    _command.ItemId!.Value,
+                    _command.CommandId,
+                    _token
+                )
+            )
+            .ReturnsAsync(1);
+        await _handler.Handle(_command, _token);
+
+        var act = () => _handler.Handle(_command with { CallerPlayerId = Guid.NewGuid() }, _token);
+
+        await act.Should().ThrowAsync<CombatAccessDeniedException>();
     }
 }

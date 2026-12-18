@@ -50,6 +50,9 @@ message EncounterParticipant {
   // Hit points and mana the hero still has in the run. Absent: full.
   optional int32 current_hp = 2;
   optional int32 current_mana = 3;
+  // RFC 4122 textual UUID of the player who owns the hero, owned by Player. Required:
+  // only that player may join the combat and act with the hero.
+  string player_id = 4;
 }
 
 message EncounterMonster {

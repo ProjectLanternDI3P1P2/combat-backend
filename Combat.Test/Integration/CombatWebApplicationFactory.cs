@@ -27,6 +27,8 @@ public sealed class CombatWebApplicationFactory(string connectionString)
                 {
                     ["ConnectionStrings:DefaultConnection"] = connectionString,
                     ["RabbitMq:Enabled"] = "false",
+                    // The tests pass overdue turns themselves, one at a time.
+                    ["Combat:ActiveTimerEnabled"] = "false",
                 }
             )
         );

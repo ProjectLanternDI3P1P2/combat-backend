@@ -23,6 +23,16 @@ public sealed class JoinCombatCommandHandler(
         CombatInstance combat = await repository.GetByIdAsync(request.CombatId, cancellationToken)
             ?? throw new CombatNotFoundException(request.CombatId);
 
+        if (!combat.HasHeroOwnedBy(request.CallerPlayerId))
+        {
+            logger.Warning(
+                "Combat {CombatId}: join refused, player {PlayerId} owns none of its heroes.",
+                combat.CombatId,
+                request.CallerPlayerId
+            );
+            throw new CombatAccessDeniedException(request.CombatId);
+        }
+
         IReadOnlyList<FightEvent> expired = combat.ApplyExpiredTurns(dice, clock.UtcNow);
         if (expired.Count > 0)
         {

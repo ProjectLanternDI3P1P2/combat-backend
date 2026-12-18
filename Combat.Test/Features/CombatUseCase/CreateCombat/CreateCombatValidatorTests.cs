@@ -41,6 +41,20 @@ public sealed class CreateCombatValidatorTests
     }
 
     [Fact]
+    public void Validate_ParticipantWithoutOwner_Fails()
+    {
+        CreateCombatCommand command = Valid() with
+        {
+            Participants = [new EncounterParticipant(Guid.NewGuid(), null, null, Guid.Empty)],
+        };
+
+        var result = _validator.Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(error => error.ErrorMessage == "PlayerId is required.");
+    }
+
+    [Fact]
     public void Validate_UnknownEncounterType_Fails()
     {
         _validator
@@ -119,7 +133,7 @@ public sealed class CreateCombatValidatorTests
             Guid.NewGuid(),
             1,
             0,
-            [new EncounterParticipant(Guid.NewGuid(), null, null)],
+            [new EncounterParticipant(Guid.NewGuid(), null, null, Guid.NewGuid())],
             [new EncounterMonster(Guid.NewGuid(), false)]
         );
 }

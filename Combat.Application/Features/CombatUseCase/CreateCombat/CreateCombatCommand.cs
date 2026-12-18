@@ -25,7 +25,13 @@ public sealed record CreateCombatCommand(
 ) : ICommand<CreateCombatResult>;
 
 /// <param name="CurrentHp">Hit points the hero still has in the run; null: full.</param>
-public sealed record EncounterParticipant(Guid HeroId, int? CurrentHp, int? CurrentMana);
+/// <param name="PlayerId">Player who owns the hero; alone allowed to act with it.</param>
+public sealed record EncounterParticipant(
+    Guid HeroId,
+    int? CurrentHp,
+    int? CurrentMana,
+    Guid PlayerId
+);
 
 /// <param name="ElementId">Id of the Dungeon mob; it seeds the monster it becomes.</param>
 public sealed record EncounterMonster(Guid ElementId, bool IsBoss);

@@ -210,6 +210,10 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("CombatId");
 
+                    b.Property<int>("ConsecutiveTimeouts")
+                        .HasColumnType("integer")
+                        .HasColumnName("CombatFighterConsecutiveTimeouts");
+
                     b.Property<int>("CriticalChance")
                         .HasColumnType("integer")
                         .HasColumnName("CombatFighterCriticalChance");
@@ -297,6 +301,10 @@ namespace Combat.Infrastructure.Migrations
                     b.Property<int>("Order")
                         .HasColumnType("integer")
                         .HasColumnName("CombatFighterOrder");
+
+                    b.Property<Guid?>("OwnerPlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CombatFighterOwnerPlayerId");
 
                     b.Property<int>("Speed")
                         .HasColumnType("integer")
