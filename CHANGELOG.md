@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.6.0...v1.7.0) (2026-12-18)
+
+
+### Added
+
+* **combat:** give each monster its critical chance and tell the odds to clients ([91e1664](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/91e1664f2c849b8aa77cee0d2491904d3b638044))
+* **combat:** give each monster its critical chance and tell the odds to clients ([5ab1c71](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5ab1c71091a357004a3792e9319e1d95b66fce3f))
+* **combat:** tell clients the chance of the hero to dodge each monster ([f8875ed](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/f8875ed736a6960b26769387023311888eb9b8d4))
+
 ## [1.6.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.5.0...v1.6.0) (2026-12-17)
 
 
