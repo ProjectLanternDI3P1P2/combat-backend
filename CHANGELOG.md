@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.7.0...v1.8.0) (2026-12-18)
+
+
+### Added
+
+* **combat:** grow monsters by floor and by NG+ ([5f13ac8](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5f13ac85108c7f9c692450c67f46733e97ef43fb))
+
 ## [1.7.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.6.0...v1.7.0) (2026-12-18)
 
 
