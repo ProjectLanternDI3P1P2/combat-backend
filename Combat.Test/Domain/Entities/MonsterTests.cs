@@ -7,15 +7,15 @@ namespace Combat.Test.Domain.Entities;
 public sealed class MonsterTests
 {
     [Theory]
-    [InlineData(1, 1, 2, 1, 10, 12, 8, 6)]
-    [InlineData(5, 3, 2, 1, 54, 60, 48, 42)]
-    [InlineData(40, 1, 2, 1, 88, 90, 86, 84)]
-    [InlineData(1, 4, 2, 1, 40, 48, 32, 24)]
-    [InlineData(3, 2, 3, 2, 48, 54, 42, 36)]
+    [InlineData(1, 1, 7, 1, 10, 12, 8, 6)]
+    [InlineData(5, 3, 7, 1, 38, 46, 31, 23)]
+    [InlineData(40, 1, 7, 1, 37, 45, 30, 22)]
+    [InlineData(1, 4, 7, 1, 40, 48, 32, 24)]
+    [InlineData(3, 2, 10, 2, 36, 43, 29, 22)]
     public void Create_AppliesFloorAndPartyScalingToEachStat(
         int floor,
         int playerCount,
-        int statIncreasePerFloor,
+        int floorStatPercent,
         int additionalPlayerStatMultiplier,
         int health,
         int attack,
@@ -29,7 +29,7 @@ public sealed class MonsterTests
             Guid.NewGuid(),
             floor,
             playerCount,
-            statIncreasePerFloor,
+            floorStatPercent,
             additionalPlayerStatMultiplier
         );
 
@@ -48,7 +48,7 @@ public sealed class MonsterTests
         Guid runId = Guid.NewGuid();
         Guid key = Guid.NewGuid();
 
-        Monster monster = Monster.Create(definition, runId, key, 5, 3, 2, 1);
+        Monster monster = Monster.Create(definition, runId, key, 5, 3, 7, 1);
 
         monster.Id.Should().NotBeEmpty();
         monster.DungeonRunId.Should().Be(runId);
@@ -69,7 +69,7 @@ public sealed class MonsterTests
     public void Create_InvalidFloorOrPlayerCount_RejectsTheRequest(int floor, int playerCount)
     {
         Action act = () =>
-            Monster.Create(Definition(), Guid.NewGuid(), Guid.NewGuid(), floor, playerCount, 2, 1);
+            Monster.Create(Definition(), Guid.NewGuid(), Guid.NewGuid(), floor, playerCount, 7, 1);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -80,7 +80,7 @@ public sealed class MonsterTests
         MonsterDefinition definition = Definition();
         definition.BaseHealth = int.MaxValue;
 
-        Action act = () => Monster.Create(definition, Guid.NewGuid(), Guid.NewGuid(), 1, 2, 2, 1);
+        Action act = () => Monster.Create(definition, Guid.NewGuid(), Guid.NewGuid(), 1, 2, 7, 1);
 
         act.Should().Throw<OverflowException>();
     }

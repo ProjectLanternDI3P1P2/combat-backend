@@ -57,6 +57,17 @@ public sealed class CreateCombatValidatorTests
         _validator.Validate(Valid() with { Floor = floor }).IsValid.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Validate_DungeonLevelBelowOne_Fails(int dungeonLevel)
+    {
+        _validator
+            .Validate(Valid() with { DungeonLevel = dungeonLevel })
+            .Errors.Should()
+            .Contain(error => error.PropertyName == "DungeonLevel");
+    }
+
     [Fact]
     public void Validate_NoMonster_Fails()
     {

@@ -21,6 +21,9 @@ public sealed class CreateCombatValidator : AbstractValidator<CreateCombatComman
         RuleFor(command => command.Floor)
             .InclusiveBetween(1, monsterOptions.Value.MaxFloor)
             .WithMessage("Floor must be between 1 and the last floor (1-based).");
+        RuleFor(command => command.DungeonLevel)
+            .GreaterThanOrEqualTo(1)
+            .WithMessage("DungeonLevel must be 1 or more (1-based).");
         RuleFor(command => command.Participants)
             .NotEmpty()
             .WithMessage("At least one hero is required.")
