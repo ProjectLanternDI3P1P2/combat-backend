@@ -113,6 +113,16 @@ public sealed record CombatTurnDto(
 /// </param>
 /// <param name="BaseStats">Stats of the hero in Player, before any bonus.</param>
 /// <param name="Bonuses">What the equipment adds to the base stats for the whole combat.</param>
+/// <param name="CriticalChance">Chance, in percent, that a blow of the fighter is critical.</param>
+/// <param name="DodgeChance">
+/// Chance, in percent, that the active hero's blow misses this monster. Null for a hero, for a
+/// knocked-out fighter and when no hero is active.
+/// </param>
+/// <param name="HeroDodgeChance">
+/// Chance, in percent, that this monster's blow misses the active hero, given without guard: the
+/// guard of the hero ends when its turn starts. Null for a hero, for a knocked-out fighter and when
+/// no hero is active.
+/// </param>
 public sealed record CombatFighterDto(
     Guid Id,
     string Side,
@@ -135,7 +145,10 @@ public sealed record CombatFighterDto(
     FighterWeapon? ActiveWeapon,
     IReadOnlyList<FighterItem> Items,
     CombatStatsDto BaseStats,
-    IReadOnlyList<CombatBonusDto> Bonuses
+    IReadOnlyList<CombatBonusDto> Bonuses,
+    int CriticalChance,
+    int? DodgeChance,
+    int? HeroDodgeChance
 )
 {
     public static CombatFighterDto From(CombatFighterView fighter)
@@ -178,7 +191,10 @@ public sealed record CombatFighterDto(
             fighter.ActiveWeapon,
             fighter.Items,
             CombatStatsDto.From(fighter.BaseStats),
-            [.. fighter.StatModifiers.Select(CombatBonusDto.From)]
+            [.. fighter.StatModifiers.Select(CombatBonusDto.From)],
+            fighter.CriticalChance,
+            fighter.DodgeChance,
+            fighter.HeroDodgeChance
         );
     }
 }

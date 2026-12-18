@@ -136,6 +136,26 @@ public sealed class CreateCombatCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_MonsterCriticalChance_IsTheOneOfItsDefinitionAtEveryFloor()
+    {
+        MonsterDefinition definition = Definition("Moss Wolf", MonsterClass.Ordinary);
+        definition.CriticalChance = 15;
+        _monsterDefinitionRepository
+            .Setup(repository =>
+                repository.GetByClassAsync(MonsterClass.Ordinary, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync([definition]);
+
+        await _handler.Handle(
+            Command(monsters: 1, floor: 3),
+            TestContext.Current.CancellationToken
+        );
+
+        _added!.Fighters.Single(fighter => !fighter.IsHero).CriticalChance.Should().Be(15);
+        _added.Fighters.Single(fighter => fighter.IsHero).CriticalChance.Should().Be(10);
+    }
+
+    [Fact]
     public async Task Handle_Boss_UsesABossDefinitionFlaggedAsBoss()
     {
         CreateCombatCommand command = Command(monsters: 0) with

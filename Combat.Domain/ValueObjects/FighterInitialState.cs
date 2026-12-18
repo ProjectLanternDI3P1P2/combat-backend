@@ -6,6 +6,9 @@ namespace Combat.Domain.ValueObjects;
 /// </summary>
 public sealed record FighterInitialState
 {
+    /// <summary>Critical chance, in percent, of a fighter that has none of its own.</summary>
+    public const int DefaultCriticalChance = 10;
+
     public FighterInitialState(
         int currentHp,
         int maxHp,
@@ -36,6 +39,10 @@ public sealed record FighterInitialState
     }
 
     public FighterWeapon? ActiveWeapon { get; init; }
+
+    /// <summary>Chance, in percent, that a blow of the fighter is critical.</summary>
+    public int CriticalChance { get; init; } = DefaultCriticalChance;
+
     public int CurrentHp { get; }
     public int MaxHp { get; }
     public int CurrentMana { get; }
