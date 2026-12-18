@@ -38,7 +38,7 @@ public sealed record CombatView(
             combat.Turn,
             combat.ActiveFighterId,
             combat.TurnDeadline,
-            combat.TurnDurationSeconds,
+            combat.CurrentTurnDurationSeconds,
             combat.UpcomingTurns(),
             [.. combat.Fighters.Select(CombatFighterView.From)],
             combat.Events
