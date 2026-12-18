@@ -51,6 +51,9 @@ public sealed class Fighter
     /// <summary>Identifier of the participant in its owning service, e.g. the Player hero id.</summary>
     public Guid ExternalId { get; }
 
+    /// <summary>Player who owns the hero and alone may act with it; null for a monster.</summary>
+    public Guid? OwnerPlayerId { get; private set; }
+
     public string Name { get; }
     public int Level { get; }
     public FighterInitialState InitialState { get; }
@@ -74,6 +77,16 @@ public sealed class Fighter
     public bool IsDefending { get; private set; }
 
     public bool IsHero => Type == FighterType.Hero;
+
+    /// <summary>
+    /// Turns of this hero passed by the clock in a row. Each one halves its next turn; an action
+    /// of the player puts it back to zero (ADR-GLOB-014).
+    /// </summary>
+    public int ConsecutiveTimeouts { get; private set; }
+
+    public void RecordTimeout() => ConsecutiveTimeouts++;
+
+    public void ResetTimeouts() => ConsecutiveTimeouts = 0;
 
     public static Fighter CreateHero(
         Guid heroId,
@@ -160,6 +173,8 @@ public sealed class Fighter
             CurrentHp = snapshot.CurrentHp,
             CurrentMana = snapshot.CurrentMana,
             Stats = snapshot.CurrentStats,
+            OwnerPlayerId = snapshot.OwnerPlayerId,
+            ConsecutiveTimeouts = snapshot.ConsecutiveTimeouts,
         };
 
         fighter.State = snapshot.CurrentHp == 0 ? FighterState.KnockedOut : snapshot.State;
@@ -178,6 +193,17 @@ public sealed class Fighter
         }
 
         return fighter;
+    }
+
+    public void AssignOwner(Guid playerId)
+    {
+        if (!IsHero)
+        {
+            throw new InvalidFighterOperationException(FighterId, "only a hero has an owner.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfEqual(playerId, Guid.Empty);
+        OwnerPlayerId = playerId;
     }
 
     /// <returns>The HP actually lost.</returns>
