@@ -12,6 +12,9 @@ public sealed class CombatFighterRecord
     public int Order { get; set; }
     public FighterType Type { get; set; }
     public Guid ExternalId { get; set; }
+
+    /// <summary>Player who owns a hero; null for a monster.</summary>
+    public Guid? OwnerPlayerId { get; set; }
     public string Name { get; set; } = string.Empty;
     public int Level { get; set; }
     public bool IsFromMockedData { get; set; }
@@ -43,6 +46,7 @@ public sealed class CombatFighterRecord
     public string ItemsJson { get; set; } = "[]";
     public string EffectsJson { get; set; } = "[]";
     public bool IsDefending { get; set; }
+    public int ConsecutiveTimeouts { get; set; }
     public string? ActiveWeaponJson { get; set; }
     public string VisualJson { get; set; } = "{}";
 }

@@ -82,6 +82,19 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         }
     }
 
+    public async Task<IReadOnlyList<Guid>> ListOverdueAsync(
+        DateTimeOffset now,
+        int limit,
+        CancellationToken cancellationToken
+    ) =>
+        await dbContext
+            .CombatInstances.AsNoTracking()
+            .Where(instance => instance.EndedAt == null && instance.TurnDeadline <= now)
+            .OrderBy(instance => instance.TurnDeadline)
+            .Take(limit)
+            .Select(instance => instance.CombatId)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> ListPendingResultReportsAsync(
         int limit,
         CancellationToken cancellationToken
@@ -164,6 +177,8 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 Effects = Deserialize<FighterEffect>(record.EffectsJson),
                 Visual = DeserializeVisual(record.VisualJson),
                 IsDefending = record.IsDefending,
+                OwnerPlayerId = record.OwnerPlayerId,
+                ConsecutiveTimeouts = record.ConsecutiveTimeouts,
                 Items = Deserialize<FighterItem>(record.ItemsJson),
             }
         );
@@ -192,6 +207,7 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 Order = order++,
                 Type = fighter.Type,
                 ExternalId = fighter.ExternalId,
+                OwnerPlayerId = fighter.OwnerPlayerId,
                 Name = fighter.Name,
                 Level = fighter.Level,
                 IsFromMockedData = fighter.IsFromMockedData,
@@ -259,6 +275,7 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         record.Speed = fighter.Stats.Speed;
         record.State = fighter.State;
         record.IsDefending = fighter.IsDefending;
+        record.ConsecutiveTimeouts = fighter.ConsecutiveTimeouts;
         record.ItemsJson = JsonSerializer.Serialize(fighter.Items, JsonOptions);
         record.EffectsJson = JsonSerializer.Serialize(fighter.Effects, JsonOptions);
     }
