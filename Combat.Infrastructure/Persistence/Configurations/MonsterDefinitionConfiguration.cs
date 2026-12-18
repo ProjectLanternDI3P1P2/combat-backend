@@ -35,6 +35,9 @@ public sealed class MonsterDefinitionConfiguration : IEntityTypeConfiguration<Mo
         builder
             .Property(definition => definition.BaseSpeed)
             .HasColumnName("MonsterDefinitionBaseSpeed");
+        builder
+            .Property(definition => definition.CriticalChance)
+            .HasColumnName("MonsterDefinitionCriticalChance");
         builder.HasIndex(definition => definition.Class);
     }
 }
