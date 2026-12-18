@@ -17,6 +17,7 @@ additive, ADR-GLOB-007) :
 | `run_id`, `floor` (1-basé), `room_id` | Où a eu lieu la rencontre. |
 | `participants[]` | Héros du groupe (`hero_id`) et, s'ils sont connus, les PV/mana qu'il leur reste dans la run (`current_hp`, `current_mana`). |
 | `monsters[]` | Un élément par mob engagé : `element_id` (id du mob Dungeon) et `is_boss`. |
+| `dungeon_level` | Niveau de donjon de la run (1-basé, optionnel) : Player l'augmente après chaque donjon gagné. NG+ = `dungeon_level` − 1. Absent : 1 ; inférieur à 1 : refusé. |
 
 Les mobs Dungeon (`zombie`, `bat`, `goblin`, `mage`) ne décrivent **qu'un
 déplacement**. Combat choisit le monstre : une `MonsterDefinition` de la classe
@@ -38,8 +39,15 @@ combat initial de chaque participant (avec `class_code`, `sprite_key`,
    `Unavailable` : aucun combat, Dungeon réessaiera avec la même clé. Aucun mock
    n'est servi au runtime. L'équipement vient de Rewards et donne les
    [statistiques effectives](DONNEES_HEROS_COMBAT.fr.md#statistiques-effectives-us22).
-3. **Monstres** : statistiques de la définition, ajustées par étage et taille
-   du groupe (`MonsterStatsCalculator`).
+3. **Monstres** : statistiques de la définition, ajustées par étage, NG+ et
+   taille du groupe (`MonsterStatsCalculator`). PV, attaque, défense et vitesse :
+   base × (1 + 7 % × (étage − 1)) × (1 + 20 % × NG+) × multiplicateur de groupe,
+   arrondi à l'entier le plus proche (0,5 vers le haut), au moins 1. Les
+   pourcentages sont les options `MonsterGeneration:FloorStatPercent` (7) et
+   `MonsterGeneration:NewGamePlusStatPercent` (20). Exemple, Cave Goblin
+   (22, 12, 6, 9), seul : étage 4 NG+ 0 → 27, 15, 7, 11 ; étage 4 NG+ 1 → 32,
+   17, 9, 13. La génération unitaire de monstre (`GenerateMonster`) applique la
+   même règle avec NG+ 0.
 4. **Démarrage** : le moteur ouvre le premier tour (les monstres plus rapides
    jouent d'abord), avec une échéance serveur pour le tour du héros.
 5. **Persistance** : combat, participants, tours, journal d'événements et

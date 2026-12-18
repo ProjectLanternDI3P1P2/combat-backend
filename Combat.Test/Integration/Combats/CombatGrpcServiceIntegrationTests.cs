@@ -113,6 +113,47 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
         exception.StatusCode.Should().Be(StatusCode.AlreadyExists);
     }
 
+    [Theory]
+    [InlineData(null, 12)]
+    [InlineData(2, 14)]
+    public async Task CreateCombat_DungeonLevel_ScalesMonstersAndDefaultsToOne(
+        int? dungeonLevel,
+        int maxHp
+    )
+    {
+        // Cave Goblin, 12 HP on the first floor: NG+ 1 gives 12 x 1.20 = 14.4.
+        CreateCombatRequest request = Request(monsters: 1);
+        if (dungeonLevel is not null)
+        {
+            request.DungeonLevel = dungeonLevel.Value;
+        }
+
+        CreateCombatResponse response = await CreateClient()
+            .CreateCombatAsync(request, cancellationToken: TestContext.Current.CancellationToken);
+
+        response
+            .Participants.Single(participant => participant.Type == "Monster")
+            .MaxHp.Should()
+            .Be(maxHp);
+    }
+
+    [Fact]
+    public async Task CreateCombat_DungeonLevelZero_ReturnsInvalidArgument()
+    {
+        CreateCombatRequest request = Request(monsters: 1);
+        request.DungeonLevel = 0;
+
+        RpcException exception = await Assert.ThrowsAsync<RpcException>(async () =>
+            await CreateClient()
+                .CreateCombatAsync(
+                    request,
+                    cancellationToken: TestContext.Current.CancellationToken
+                )
+        );
+
+        exception.StatusCode.Should().Be(StatusCode.InvalidArgument);
+    }
+
     [Fact]
     public async Task CreateCombat_NoMonster_ReturnsInvalidArgument()
     {
