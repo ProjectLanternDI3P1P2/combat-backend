@@ -174,6 +174,25 @@ public sealed class CombatInstanceRepositoryTests
     }
 
     [Fact]
+    public async Task GetByIdAsync_MonsterWithItsOwnCriticalChance_KeepsIt()
+    {
+        await using CombatDbContext context = CreateInMemoryDbContext();
+        var repository = new CombatInstanceRepository(context);
+        CombatInstance combat = CreateCombat();
+        await repository.AddAsync(combat, TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        context.ChangeTracker.Clear();
+
+        CombatInstance? result = await repository.GetByIdAsync(
+            combat.CombatId,
+            TestContext.Current.CancellationToken
+        );
+
+        result!.Fighters.Single(fighter => !fighter.IsHero).CriticalChance.Should().Be(15);
+        result.Fighters.Single(fighter => fighter.IsHero).CriticalChance.Should().Be(10);
+    }
+
+    [Fact]
     public async Task GetByEncounterIdAsync_ExistingCombat_ReturnsIt()
     {
         await using CombatDbContext context = CreateInMemoryDbContext();
@@ -241,7 +260,10 @@ public sealed class CombatInstanceRepositoryTests
             stats: new FighterStats(4, 2, 3),
             abilities: [new FighterAbility("basic-attack", "Basic attack", 0, "SingleEnemy", 100)],
             items: []
-        );
+        )
+        {
+            CriticalChance = 15,
+        };
 
         return CombatInstance.Create(
             Guid.NewGuid(),

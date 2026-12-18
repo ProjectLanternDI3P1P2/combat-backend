@@ -14,6 +14,7 @@ public static class MonsterFighterFactory
         Guid elementId,
         bool isBoss,
         int level,
+        int newGamePlus,
         int playerCount,
         MonsterGenerationOptions options
     )
@@ -24,8 +25,10 @@ public static class MonsterFighterFactory
         MonsterStats stats = MonsterStatsCalculator.Calculate(
             definition,
             level,
+            newGamePlus,
             playerCount,
-            options.StatIncreasePerFloor,
+            options.FloorStatPercent,
+            options.NewGamePlusStatPercent,
             options.AdditionalPlayerStatMultiplier
         );
 
@@ -37,7 +40,10 @@ public static class MonsterFighterFactory
             stats: new FighterStats(stats.Attack, stats.Defense, stats.Speed),
             abilities: [],
             items: []
-        );
+        )
+        {
+            CriticalChance = definition.CriticalChance,
+        };
 
         return Fighter.CreateMonster(
             elementId,

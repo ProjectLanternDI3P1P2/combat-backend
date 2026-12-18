@@ -64,6 +64,7 @@ public sealed class Fighter
     public int CurrentMana { get; private set; }
     public int MaxMana => InitialState.MaxMana;
     public FighterStats Stats { get; private set; }
+    public int CriticalChance => InitialState.CriticalChance;
     public IReadOnlyList<FighterAbility> Abilities { get; }
     public IReadOnlyList<FighterItem> Items => _readOnlyItems;
     public IReadOnlyList<FighterEffect> Effects => _readOnlyEffects;

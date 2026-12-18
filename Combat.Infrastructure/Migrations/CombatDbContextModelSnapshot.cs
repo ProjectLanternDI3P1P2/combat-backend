@@ -17,7 +17,7 @@ namespace Combat.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -122,6 +122,10 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("MonsterDefinitionClass");
 
+                    b.Property<int>("CriticalChance")
+                        .HasColumnType("integer")
+                        .HasColumnName("MonsterDefinitionCriticalChance");
+
                     b.Property<string>("ImageUrl")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -209,6 +213,10 @@ namespace Combat.Infrastructure.Migrations
                     b.Property<int>("ConsecutiveTimeouts")
                         .HasColumnType("integer")
                         .HasColumnName("CombatFighterConsecutiveTimeouts");
+
+                    b.Property<int>("CriticalChance")
+                        .HasColumnType("integer")
+                        .HasColumnName("CombatFighterCriticalChance");
 
                     b.Property<int>("CurrentHp")
                         .HasColumnType("integer")

@@ -247,7 +247,7 @@ public sealed class CombatHub(
                 exception.Message
             );
         }
-        catch (CombatAccessDeniedException exception)
+        catch (CombatAccessDeniedException)
         {
             // Already logged where it was decided; the answer never says why.
             return CombatCommandResult.Refuse(

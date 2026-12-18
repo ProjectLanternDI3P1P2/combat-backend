@@ -170,6 +170,24 @@ public sealed class CombatInstanceEngineTests
     }
 
     [Fact]
+    public void Defend_IsNeverMissed()
+    {
+        // The lowest roll: every blow that can miss does.
+        var dice = new MiddleDice(percentRoll: 1);
+        Fighter hero = Hero(speed: 20);
+        CombatInstance combat = Start([hero], [Monster(hp: 500)], dice: dice);
+
+        IReadOnlyList<FightEvent> events = combat.Submit(
+            Action(hero, FightActionType.Defend),
+            dice,
+            Now
+        );
+
+        events.Should().NotContain(e => e.Type == FightEventType.Missed);
+        events.Should().Contain(e => e.Type == FightEventType.Damaged);
+    }
+
+    [Fact]
     public void LastHeroKnockedOut_LosesTheCombat()
     {
         Fighter hero = Hero(hp: 5, speed: 20);
@@ -576,6 +594,144 @@ public sealed class CombatInstanceEngineTests
         hero.Items.Single().Quantity.Should().Be(2);
     }
 
+    [Theory]
+    [InlineData(40, 40, true)]
+    [InlineData(40, 41, false)]
+    public void Strike_ByAMonster_RollsItsOwnCriticalChance(int chance, int roll, bool isCritical)
+    {
+        Fighter hero = Hero(speed: 20);
+        CombatInstance combat = Start([hero], [Monster(hp: 500, criticalChance: chance)]);
+
+        IReadOnlyList<FightEvent> events = combat.Submit(
+            Action(hero, FightActionType.Pass),
+            new MiddleDice(roll),
+            Now
+        );
+
+        events
+            .Single(e => e.Type == FightEventType.Damaged)
+            .IsCritical.Should()
+            .Be(isCritical, "a roll of {0} faces a chance of {1} %", roll, chance);
+    }
+
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(11, false)]
+    public void Strike_ByAHero_KeepsATenPercentCriticalChance(int roll, bool isCritical)
+    {
+        Fighter hero = Hero(speed: 20);
+        Fighter monster = Monster(hp: 500, criticalChance: 40);
+        CombatInstance combat = Start([hero], [monster]);
+
+        IReadOnlyList<FightEvent> events = combat.Submit(
+            Action(hero, FightActionType.Attack, monster.FighterId),
+            new MiddleDice(roll),
+            Now
+        );
+
+        events
+            .Single(e => e.Type == FightEventType.Damaged && e.ActorId == hero.FighterId)
+            .IsCritical.Should()
+            .Be(isCritical);
+    }
+
+    [Theory]
+    [InlineData(10, 10, 5)]
+    [InlineData(10, 17, 12)]
+    [InlineData(12, 10, 3)]
+    [InlineData(40, 5, 3)]
+    [InlineData(5, 20, 20)]
+    [InlineData(5, 60, 20)]
+    public void DodgeChanceOf_StandingMonster_IsTheChanceTheStrikeRolls(
+        int heroSpeed,
+        int monsterSpeed,
+        int expected
+    )
+    {
+        StrikeMisses(roll: expected).Should().BeTrue();
+        StrikeMisses(roll: expected + 1).Should().BeFalse();
+
+        bool StrikeMisses(int roll)
+        {
+            Fighter hero = Hero(speed: heroSpeed);
+            Fighter monster = Monster(hp: 500, speed: monsterSpeed);
+            CombatInstance combat = Start([hero], [monster]);
+            combat.DodgeChanceOf(monster).Should().Be(expected);
+
+            return combat
+                .Submit(
+                    Action(hero, FightActionType.Attack, monster.FighterId),
+                    new MiddleDice(roll),
+                    Now
+                )
+                .Any(e => e.Type == FightEventType.Missed && e.ActorId == hero.FighterId);
+        }
+    }
+
+    [Theory]
+    [InlineData(10, 10, 5)]
+    [InlineData(17, 10, 12)]
+    [InlineData(10, 12, 3)]
+    [InlineData(5, 40, 3)]
+    [InlineData(20, 5, 20)]
+    [InlineData(60, 5, 20)]
+    public void HeroDodgeChanceOf_StandingMonster_IsTheChanceItsStrikeRolls(
+        int heroSpeed,
+        int monsterSpeed,
+        int expected
+    )
+    {
+        MonsterMisses(roll: expected).Should().BeTrue();
+        MonsterMisses(roll: expected + 1).Should().BeFalse();
+
+        bool MonsterMisses(int roll)
+        {
+            Fighter hero = Hero(speed: heroSpeed);
+            Fighter monster = Monster(hp: 500, speed: monsterSpeed);
+            CombatInstance combat = Start([hero], [monster]);
+            combat.ActiveFighterId.Should().Be(hero.FighterId);
+            combat.HeroDodgeChanceOf(monster).Should().Be(expected);
+
+            return combat
+                .Submit(Action(hero, FightActionType.Pass), new MiddleDice(roll), Now)
+                .Any(e => e.Type == FightEventType.Missed && e.ActorId == monster.FighterId);
+        }
+    }
+
+    [Fact]
+    public void DodgeChanceOf_HeroOrKnockedOutMonster_IsNull()
+    {
+        Fighter hero = Hero(attack: 500);
+        Fighter fallen = Monster();
+        Fighter standing = Monster();
+        CombatInstance combat = Start([hero], [fallen, standing]);
+
+        combat.Submit(Action(hero, FightActionType.Attack, fallen.FighterId), _dice, Now);
+
+        combat.ActiveFighterId.Should().Be(hero.FighterId);
+        combat.DodgeChanceOf(hero).Should().BeNull();
+        combat.DodgeChanceOf(fallen).Should().BeNull();
+        combat.DodgeChanceOf(standing).Should().NotBeNull();
+        combat.HeroDodgeChanceOf(hero).Should().BeNull();
+        combat.HeroDodgeChanceOf(fallen).Should().BeNull();
+        combat.HeroDodgeChanceOf(standing).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void DodgeChanceOf_NoActiveHero_IsNull()
+    {
+        Fighter hero = Hero(hp: 5, speed: 20);
+        Fighter monster = Monster(attack: 200);
+        CombatInstance combat = Start([hero], [monster]);
+
+        combat.Submit(Action(hero, FightActionType.Pass), _dice, Now);
+
+        combat.ActiveFighterId.Should().BeNull();
+        monster.IsKnockedOut.Should().BeFalse();
+        combat.DodgeChanceOf(monster).Should().BeNull();
+        combat.HeroDodgeChanceOf(monster).Should().BeNull();
+    }
+
     private CombatInstance Start(
         IReadOnlyList<Fighter> heroes,
         IReadOnlyList<Fighter> monsters,
@@ -681,19 +837,29 @@ public sealed class CombatInstanceEngineTests
         );
     }
 
-    private static Fighter Monster(int hp = 30, int attack = 10, int defense = 10, int speed = 5) =>
+    private static Fighter Monster(
+        int hp = 30,
+        int attack = 10,
+        int defense = 10,
+        int speed = 5,
+        int criticalChance = 10
+    ) =>
         Fighter.CreateMonster(
             Guid.NewGuid(),
             "Goblin",
             1,
-            new FighterInitialState(hp, hp, 0, 0, new FighterStats(attack, defense, speed), [], []),
+            new FighterInitialState(hp, hp, 0, 0, new FighterStats(attack, defense, speed), [], [])
+            {
+                CriticalChance = criticalChance,
+            },
             FighterVisual.Monster("cave-goblin", isBoss: false)
         );
 
-    private sealed class MiddleDice : IDice
+    /// <param name="percentRoll">What every percentage roll gives.</param>
+    private sealed class MiddleDice(int percentRoll = 50) : IDice
     {
         public int Between(int minInclusive, int maxInclusive) =>
-            maxInclusive - minInclusive == 99 ? 50
+            maxInclusive - minInclusive == 99 ? percentRoll
             : minInclusive == 85 ? 100
             : minInclusive;
     }

@@ -39,6 +39,9 @@ message CreateCombatRequest {
   // One entry per engaged mob, at least one. Dungeon mobs only describe a way of
   // moving: Combat picks the monster each one becomes, the same for the same mob.
   repeated EncounterMonster monsters = 9;
+  // 1-based dungeon level of the run, raised by Player after each dungeon won.
+  // Monsters grow with NG+ = dungeon_level - 1. Absent: 1.
+  optional int32 dungeon_level = 10;
 }
 
 message EncounterParticipant {

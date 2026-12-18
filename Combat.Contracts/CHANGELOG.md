@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v3.0.0...contracts-v4.0.0) (2026-12-18)
+
+
+### Added
+
+* **combat:** grow monsters by floor and by NG+ ([5f13ac8](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5f13ac85108c7f9c692450c67f46733e97ef43fb))
+* **combat:** grow monsters by floor and by NG+ ([9c17c83](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/9c17c83122c6a244d1f23b829390d24d8cff1e01))
+
 ## [3.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v2.0.0...contracts-v3.0.0) (2026-11-27)
 
 

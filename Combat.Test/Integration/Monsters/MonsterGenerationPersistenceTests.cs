@@ -58,10 +58,10 @@ public sealed class MonsterGenerationPersistenceTests : IAsyncLifetime
         stored.IdempotencyKey.Should().Be(command.IdempotencyKey);
         stored.Level.Should().Be(5);
         stored.PlayerCount.Should().Be(3);
-        stored.BaseHealth.Should().Be(54);
-        stored.BaseAttack.Should().Be(60);
-        stored.BaseDefense.Should().Be(48);
-        stored.BaseSpeed.Should().Be(42);
+        stored.BaseHealth.Should().Be(38);
+        stored.BaseAttack.Should().Be(46);
+        stored.BaseDefense.Should().Be(31);
+        stored.BaseSpeed.Should().Be(23);
     }
 
     [Fact]

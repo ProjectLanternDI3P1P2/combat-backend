@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.8.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.7.0...v1.8.0) (2026-12-18)
+
+
+### Added
+
+* **combat:** grow monsters by floor and by NG+ ([5f13ac8](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5f13ac85108c7f9c692450c67f46733e97ef43fb))
+
+## [1.7.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.6.0...v1.7.0) (2026-12-18)
+
+
+### Added
+
+* **combat:** give each monster its critical chance and tell the odds to clients ([91e1664](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/91e1664f2c849b8aa77cee0d2491904d3b638044))
+* **combat:** give each monster its critical chance and tell the odds to clients ([5ab1c71](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5ab1c71091a357004a3792e9319e1d95b66fce3f))
+* **combat:** tell clients the chance of the hero to dodge each monster ([f8875ed](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/f8875ed736a6960b26769387023311888eb9b8d4))
+
+## [1.6.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.5.0...v1.6.0) (2026-12-17)
+
+
+### Added
+
+* **hero:** send the gender of a hero with its look ([45a9442](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/45a94427276c6973257d43fbf7ea3fcf6b35667c))
+* **hero:** send the gender of a hero with its look ([56a8615](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/56a8615a09f887fae1e752b49ac84e029142af1b))
+
 ## [1.5.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.4.0...v1.5.0) (2026-12-16)
 
 

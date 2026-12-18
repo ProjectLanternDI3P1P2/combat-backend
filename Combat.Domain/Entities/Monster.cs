@@ -1,4 +1,6 @@
 using Combat.Domain.Enums;
+using Combat.Domain.Services;
+using Combat.Domain.ValueObjects;
 
 namespace Combat.Domain.Entities;
 
@@ -38,16 +40,22 @@ public class Monster
         Guid idempotencyKey,
         int floor,
         int playerCount,
-        int statIncreasePerFloor,
+        int floorStatPercent,
         int additionalPlayerStatMultiplier
     )
     {
         ArgumentNullException.ThrowIfNull(definition);
-        ArgumentOutOfRangeException.ThrowIfLessThan(floor, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(playerCount, 1);
 
-        int statMultiplier = 1 + ((playerCount - 1) * additionalPlayerStatMultiplier);
-        int floorIncrease = (floor - 1) * statIncreasePerFloor;
+        // Generation requests carry no dungeon level: the monster is the one of NG+ 0.
+        MonsterStats stats = MonsterStatsCalculator.Calculate(
+            definition,
+            floor,
+            newGamePlus: 0,
+            playerCount,
+            floorStatPercent,
+            newGamePlusStatPercent: 0,
+            additionalPlayerStatMultiplier
+        );
 
         return new Monster
         {
@@ -60,10 +68,10 @@ public class Monster
             Level = floor,
             PlayerCount = playerCount,
             ImageUrl = definition.ImageUrl,
-            BaseHealth = checked((definition.BaseHealth + floorIncrease) * statMultiplier),
-            BaseAttack = checked((definition.BaseAttack + floorIncrease) * statMultiplier),
-            BaseDefense = checked((definition.BaseDefense + floorIncrease) * statMultiplier),
-            BaseSpeed = checked((definition.BaseSpeed + floorIncrease) * statMultiplier),
+            BaseHealth = stats.Health,
+            BaseAttack = stats.Attack,
+            BaseDefense = stats.Defense,
+            BaseSpeed = stats.Speed,
         };
     }
 }
