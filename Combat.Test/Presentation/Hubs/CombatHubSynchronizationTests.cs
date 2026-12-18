@@ -1,5 +1,6 @@
 using Combat.Application.Features.CombatUseCase;
 using Combat.Application.Features.CombatUseCase.JoinCombat;
+using Combat.Application.Ports;
 using Combat.Domain.Entities;
 using Combat.Domain.Enums;
 using Combat.Domain.ValueObjects;
@@ -49,6 +50,15 @@ public sealed class CombatHubSynchronizationTests : IAsyncLifetime
                 services.RemoveAll<IHostedService>();
                 services.RemoveAll<IMediator>();
                 services.AddSingleton(mediator.Object);
+                services.RemoveAll<IPlayerIdentityClient>();
+                services.AddSingleton(
+                    Mock.Of<IPlayerIdentityClient>(identity =>
+                        identity.ResolvePlayerIdAsync(
+                            It.IsAny<string>(),
+                            It.IsAny<CancellationToken>()
+                        ) == Task.FromResult<Guid?>(Guid.NewGuid())
+                    )
+                );
             })
         );
     }
@@ -116,6 +126,7 @@ public sealed class CombatHubSynchronizationTests : IAsyncLifetime
                 options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
                 // The in-memory test server has no socket to upgrade.
                 options.Transports = HttpTransportType.LongPolling;
+                options.Headers["X-User-Id"] = "keycloak-user";
             })
             .Build();
         _connections.Add(connection);

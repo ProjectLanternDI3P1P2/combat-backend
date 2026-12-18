@@ -154,11 +154,37 @@ public sealed class CreateCombatCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_EachHero_BelongsToThePlayerWhoBringsIt()
+    {
+        var first = new EncounterParticipant(Guid.NewGuid(), null, null, Guid.NewGuid());
+        var second = new EncounterParticipant(Guid.NewGuid(), null, null, Guid.NewGuid());
+        CreateCombatCommand command = Command(monsters: 1) with { Participants = [first, second] };
+
+        await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        _added!
+            .Fighters.Where(fighter => fighter.IsHero)
+            .ToDictionary(fighter => fighter.ExternalId, fighter => fighter.OwnerPlayerId)
+            .Should()
+            .Equal(
+                new Dictionary<Guid, Guid?>
+                {
+                    [first.HeroId] = first.PlayerId,
+                    [second.HeroId] = second.PlayerId,
+                }
+            );
+        _added
+            .Fighters.Where(fighter => !fighter.IsHero)
+            .Should()
+            .AllSatisfy(monster => monster.OwnerPlayerId.Should().BeNull());
+    }
+
+    [Fact]
     public async Task Handle_RunHitPoints_AreGivenToTheHeroInitializer()
     {
         CreateCombatCommand command = Command(monsters: 1) with
         {
-            Participants = [new EncounterParticipant(Guid.NewGuid(), 42, 7)],
+            Participants = [new EncounterParticipant(Guid.NewGuid(), 42, 7, Guid.NewGuid())],
         };
 
         await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -306,7 +332,7 @@ public sealed class CreateCombatCommandHandlerTests
             Guid.NewGuid(),
             floor,
             2,
-            [new EncounterParticipant(Guid.NewGuid(), null, null)],
+            [new EncounterParticipant(Guid.NewGuid(), null, null, Guid.NewGuid())],
             [
                 .. (
                     elementIds ?? Enumerable.Range(0, monsters).Select(_ => Guid.NewGuid()).ToList()

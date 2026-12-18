@@ -199,12 +199,17 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
             );
     }
 
+    private static readonly Guid HeroOwner = Guid.Parse("00000000-0000-4000-8000-0000000000a1");
+
     private async Task<CombatView> PlayUntilTheEndAsync(Guid combatId)
     {
         await using AsyncServiceScope joinScope = factory!.Services.CreateAsyncScope();
         CombatView view = await joinScope
             .ServiceProvider.GetRequiredService<ISender>()
-            .Send(new JoinCombatCommand(combatId), TestContext.Current.CancellationToken);
+            .Send(
+                new JoinCombatCommand(combatId, HeroOwner),
+                TestContext.Current.CancellationToken
+            );
         for (int turn = 0; turn < 100 && view.Status == DomainStatus.Active; turn++)
         {
             CombatFighterView monster = view.Fighters.First(fighter =>
@@ -219,6 +224,7 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
                         combatId,
                         Guid.NewGuid(),
                         view.ActiveFighterId!.Value,
+                        HeroOwner,
                         DomainActionType.Attack,
                         monster.FighterId,
                         null
@@ -244,7 +250,11 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
             RoomId = 4,
         };
         request.Participants.Add(
-            new EncounterParticipant { HeroId = MockHeroCatalog.WarriorHeroId.ToString() }
+            new EncounterParticipant
+            {
+                HeroId = MockHeroCatalog.WarriorHeroId.ToString(),
+                PlayerId = HeroOwner.ToString(),
+            }
         );
         for (int index = 0; index < monsters; index++)
         {
