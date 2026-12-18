@@ -20,6 +20,9 @@ namespace Combat.Domain.Entities;
 /// </summary>
 public sealed class CombatInstance
 {
+    /// <summary>A turn never gets shorter than this, however often its hero let it pass.</summary>
+    private const int MinTurnSeconds = 10;
+
     /// <summary>Damage taken while defending.</summary>
     private const int DefendingDamagePercent = 50;
 
@@ -104,8 +107,17 @@ public sealed class CombatInstance
     /// <summary>Server deadline of the active hero's turn; null on a monster turn or once over.</summary>
     public DateTimeOffset? TurnDeadline { get; private set; }
 
-    /// <summary>Length of a hero's turn, fixed when the combat starts.</summary>
+    /// <summary>Length of a fresh hero turn, fixed when the combat starts.</summary>
     public int TurnDurationSeconds { get; private set; }
+
+    /// <summary>
+    /// Length of the turn being played: the base length, halved for each turn its hero let pass in
+    /// a row, down to ten seconds (never above the base length).
+    /// </summary>
+    public int CurrentTurnDurationSeconds =>
+        ActiveFighterId is { } id && Find(id) is { IsHero: true } hero
+            ? TurnSecondsFor(hero)
+            : TurnDurationSeconds;
 
     public DateTimeOffset? EndedAt { get; private set; }
 
@@ -243,6 +255,14 @@ public sealed class CombatInstance
     public Fighter? Find(Guid fighterId) =>
         _fighters.Find(fighter => fighter.FighterId == fighterId);
 
+    /// <summary>True when the player owns at least one hero of the combat.</summary>
+    public bool HasHeroOwnedBy(Guid playerId) =>
+        _fighters.Exists(fighter => fighter.IsHero && fighter.OwnerPlayerId == playerId);
+
+    /// <summary>True when the fighter is a hero of the combat that the player owns.</summary>
+    public bool IsHeroOwnedBy(Guid fighterId, Guid playerId) =>
+        Find(fighterId) is { IsHero: true } hero && hero.OwnerPlayerId == playerId;
+
     /// <summary>Remaining turn order of the current round, active fighter first.</summary>
     public IReadOnlyList<Guid> UpcomingTurns() =>
         _roundOrder.Skip(RoundIndex).Where(id => Find(id) is { IsKnockedOut: false }).ToList();
@@ -267,8 +287,9 @@ public sealed class CombatInstance
     }
 
     /// <summary>
-    /// Passes every hero turn whose deadline is over (lazy timer: applied on the next
-    /// read or command). Each passed turn starts the next one at the previous deadline.
+    /// Passes every hero turn whose deadline is over. The active timer calls it as soon as a
+    /// deadline is over; a read or a command still calls it first, as a safety net. Each passed
+    /// turn starts the next one at the previous deadline, and shortens its hero's next turn.
     /// </summary>
     public IReadOnlyList<FightEvent> ApplyExpiredTurns(IDice dice, DateTimeOffset now)
     {
@@ -278,6 +299,7 @@ public sealed class CombatInstance
         {
             Fighter actor = Find(ActiveFighterId!.Value)!;
             Record(produced, FightEventType.TurnTimedOut, actor, null);
+            actor.RecordTimeout();
             AdvanceTurn(produced, dice, deadline);
         }
 
@@ -308,6 +330,7 @@ public sealed class CombatInstance
         }
 
         Fighter actor = Validate(action);
+        actor.ResetTimeouts();
         List<FightEvent> produced = [];
 
         if (action.Type == FightActionType.Item)
@@ -664,7 +687,7 @@ public sealed class CombatInstance
                     }
                 }
 
-                TurnDeadline = now.AddSeconds(Math.Max(1, TurnDurationSeconds));
+                TurnDeadline = now.AddSeconds(TurnSecondsFor(next));
                 return;
             }
 
@@ -673,6 +696,12 @@ public sealed class CombatInstance
         }
 
         Finish(now);
+    }
+
+    private int TurnSecondsFor(Fighter hero)
+    {
+        int halved = TurnDurationSeconds >> Math.Min(hero.ConsecutiveTimeouts, 16);
+        return Math.Max(1, Math.Min(TurnDurationSeconds, Math.Max(MinTurnSeconds, halved)));
     }
 
     private void Finish(DateTimeOffset now)
