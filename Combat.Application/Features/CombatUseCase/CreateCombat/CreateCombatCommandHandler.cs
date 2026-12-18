@@ -168,13 +168,15 @@ public sealed class CreateCombatCommandHandler(
     {
         try
         {
-            return await heroFighterInitializer.InitializeAsync(
+            Fighter hero = await heroFighterInitializer.InitializeAsync(
                 participant.HeroId,
                 runId,
                 participant.CurrentHp,
                 participant.CurrentMana,
                 cancellationToken
             );
+            hero.AssignOwner(participant.PlayerId);
+            return hero;
         }
         catch (Exception exception) when (LogInitializationFailure(exception, participant.HeroId))
         {

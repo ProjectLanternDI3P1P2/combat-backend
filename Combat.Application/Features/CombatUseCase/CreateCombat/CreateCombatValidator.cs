@@ -33,7 +33,9 @@ public sealed class CreateCombatValidator : AbstractValidator<CreateCombatComman
             .WithMessage("Each hero can join the combat once.");
         RuleForEach(command => command.Participants)
             .Must(participant => participant.HeroId != Guid.Empty)
-            .WithMessage("HeroId is required.");
+            .WithMessage("HeroId is required.")
+            .Must(participant => participant.PlayerId != Guid.Empty)
+            .WithMessage("PlayerId is required.");
         RuleFor(command => command.Monsters)
             .NotEmpty()
             .WithMessage("At least one monster is required.")
