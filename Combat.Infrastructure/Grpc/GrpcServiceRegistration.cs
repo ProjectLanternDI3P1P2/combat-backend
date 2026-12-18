@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using DungeonCombatServiceClient = Dungeon.Contracts.V1.DungeonCombatService.DungeonCombatServiceClient;
 using PlayerHeroServiceClient = PlayerContracts::Player.Contracts.V1.PlayerHeroService.PlayerHeroServiceClient;
+using PlayerIdentityServiceClient = PlayerContracts::Player.Contracts.V1.PlayerIdentityService.PlayerIdentityServiceClient;
 
 namespace Combat.Infrastructure.Grpc;
 
@@ -42,6 +43,11 @@ public static class GrpcServiceRegistration
 
         // Player: the combatant snapshot of each hero (GetCombatantSnapshot).
         services.AddGrpcClient<PlayerHeroServiceClient>(options =>
+            options.Address = new Uri(playerGrpcClientOptions.Address)
+        );
+
+        // Player: the owner of the Gateway user behind a hub connection (ResolvePlayerId).
+        services.AddGrpcClient<PlayerIdentityServiceClient>(options =>
             options.Address = new Uri(playerGrpcClientOptions.Address)
         );
 
