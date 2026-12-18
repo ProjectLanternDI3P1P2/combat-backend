@@ -34,6 +34,87 @@ public sealed class CombatInstanceRepositoryTests
     }
 
     [Fact]
+    public async Task GetByCommandIdAsync_HeroOwner_SurvivesTheRoundTrip()
+    {
+        await using CombatDbContext context = CreateInMemoryDbContext();
+        var repository = new CombatInstanceRepository(context);
+        CombatInstance combat = CreateCombat();
+        var owner = Guid.NewGuid();
+        combat.Fighters.Single(fighter => fighter.IsHero).AssignOwner(owner);
+        await repository.AddAsync(combat, TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        CombatInstance? result = await repository.GetByCommandIdAsync(
+            combat.CommandId,
+            TestContext.Current.CancellationToken
+        );
+
+        result!.Fighters.Single(fighter => fighter.IsHero).OwnerPlayerId.Should().Be(owner);
+        result.Fighters.Single(fighter => !fighter.IsHero).OwnerPlayerId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetByCommandIdAsync_MissedTurns_SurviveTheRoundTrip()
+    {
+        await using CombatDbContext context = CreateInMemoryDbContext();
+        var repository = new CombatInstanceRepository(context);
+        CombatInstance combat = CreateCombat();
+        Fighter hero = combat.Fighters.Single(fighter => fighter.IsHero);
+        hero.RecordTimeout();
+        hero.RecordTimeout();
+        await repository.AddAsync(combat, TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        CombatInstance? result = await repository.GetByCommandIdAsync(
+            combat.CommandId,
+            TestContext.Current.CancellationToken
+        );
+
+        result!.Fighters.Single(fighter => fighter.IsHero).ConsecutiveTimeouts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ListOverdueAsync_OnlyActiveCombatsPastTheirDeadline_OldestFirst()
+    {
+        await using CombatDbContext context = CreateInMemoryDbContext();
+        var repository = new CombatInstanceRepository(context);
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        CombatInstance late = Started(now.AddSeconds(-10));
+        CombatInstance later = Started(now.AddSeconds(-1));
+        CombatInstance notYet = Started(now.AddSeconds(30));
+        CombatInstance ended = Started(now.AddSeconds(-50));
+        foreach (CombatInstance combat in new[] { later, late, notYet, ended })
+        {
+            await repository.AddAsync(combat, TestContext.Current.CancellationToken);
+        }
+
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        // A finished combat keeps its last deadline in the row, but is not waiting for anyone.
+        context.CombatInstances.Single(row => row.CombatId == ended.CombatId).EndedAt = now;
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        IReadOnlyList<Guid> overdue = await repository.ListOverdueAsync(
+            now,
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        overdue.Should().Equal(late.CombatId, later.CombatId);
+    }
+
+    private static CombatInstance Started(DateTimeOffset deadline)
+    {
+        CombatInstance combat = CreateCombat();
+        combat.Start(new FixedDice(), deadline.AddSeconds(-60), 60);
+        return combat;
+    }
+
+    private sealed class FixedDice : Combat.Domain.Services.IDice
+    {
+        public int Between(int minInclusive, int maxInclusive) => minInclusive;
+    }
+
+    [Fact]
     public async Task GetByCommandIdAsync_ExistingCombat_ReturnsTheSameState()
     {
         await using CombatDbContext context = CreateInMemoryDbContext();
