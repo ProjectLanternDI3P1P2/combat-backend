@@ -1,5 +1,18 @@
 # Changelog
 
+## [5.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v4.0.0...contracts-v5.0.0) (2026-12-20)
+
+
+### Added
+
+* **combat:** multiplayer authorization and active turn timer ([17665cd](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/17665cd1b090ef66371c52c7f71dcfc2c8e8b10e))
+* **combat:** take the owner of each hero when a combat opens ([10290d7](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/10290d7f70d424fa6bff6ef9bbb516ed119bea31))
+
+
+### Fixed
+
+* **combat:** reconcile multiplayer with current dev contracts and tests ([634a887](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/634a8877d7342586c798e5d9a59af395a6c58c84))
+
 ## [4.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v3.0.0...contracts-v4.0.0) (2026-12-18)
 
 
