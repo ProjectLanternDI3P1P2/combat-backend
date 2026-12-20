@@ -31,6 +31,9 @@ public sealed class CombatInstance
 
     private const int CriticalDamagePercent = 150;
 
+    /// <summary>Chance that a monster goes for the weakest hero instead of any of them.</summary>
+    private const int FocusWeakestPercent = 40;
+
     /// <summary>Chance to miss between equally fast fighters; each point of speed moves it by 1%.</summary>
     private const int BaseMissChancePercent = 5;
     private const int MinMissChancePercent = 3;
@@ -774,14 +777,31 @@ public sealed class CombatInstance
         );
     }
 
-    /// <summary>A monster strikes a hero still standing, at random.</summary>
+    /// <summary>A monster strikes a hero still standing.</summary>
     private void PlayMonster(Fighter monster, List<FightEvent> produced, IDice dice)
     {
-        List<Fighter> heroes = Standing(FighterType.Hero);
-        Fighter target = dice.Pick(heroes);
+        Fighter target = ChooseTarget(dice);
         Record(produced, FightEventType.Attacked, monster, target);
         Strike(monster, target, 100, produced, dice);
     }
+
+    /// <summary>
+    /// Often the hero with the smallest share of its hit points left (any of them on a tie),
+    /// otherwise any hero: nobody can count on the order of the blows.
+    /// </summary>
+    private Fighter ChooseTarget(IDice dice)
+    {
+        List<Fighter> heroes = Standing(FighterType.Hero);
+        if (heroes.Count > 1 && dice.Chance(FocusWeakestPercent))
+        {
+            int lowest = heroes.Min(HpPercent);
+            heroes = heroes.FindAll(hero => HpPercent(hero) == lowest);
+        }
+
+        return dice.Pick(heroes);
+    }
+
+    private static int HpPercent(Fighter fighter) => fighter.CurrentHp * 100 / fighter.MaxHp;
 
     private void CheckEnd(List<FightEvent> produced)
     {
