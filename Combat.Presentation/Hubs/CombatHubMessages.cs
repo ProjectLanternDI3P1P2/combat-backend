@@ -23,6 +23,7 @@ public sealed record PassTurnRequest(Guid CommandId, Guid CombatId, Guid ActorId
 public static class CombatCommandErrorCodes
 {
     public const string Validation = "validation";
+    public const string Forbidden = "forbidden";
     public const string NotFound = "notFound";
     public const string Refused = "refused";
     public const string Conflict = "conflict";

@@ -2,6 +2,7 @@ using Combat.Application.Exceptions;
 using Combat.Application.Features.CombatUseCase;
 using Combat.Application.Features.CombatUseCase.JoinCombat;
 using Combat.Application.Features.CombatUseCase.SubmitCombatAction;
+using Combat.Application.Ports;
 using Combat.Application.Services;
 using Combat.Domain.Entities;
 using Combat.Domain.Enums;
@@ -13,6 +14,8 @@ using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections.Features;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -26,7 +29,10 @@ public sealed class CombatHubTests : IDisposable
     private const string ConnectionId = "connection-1";
 
     private readonly CancellationToken _token = TestContext.Current.CancellationToken;
+    private static readonly Guid Caller = Guid.Parse("00000000-0000-4000-8000-0000000000c1");
+
     private readonly Mock<IMediator> _mediator = new();
+    private readonly Mock<IPlayerIdentityClient> _identity = new();
     private readonly Mock<ICombatResultReporter> _reporter = new();
     private readonly Mock<IGroupManager> _groups = new();
     private readonly Mock<IHubCallerClients<ICombatClient>> _clients = new();
@@ -40,7 +46,15 @@ public sealed class CombatHubTests : IDisposable
         var context = new Mock<HubCallerContext>();
         context.SetupGet(c => c.ConnectionId).Returns(ConnectionId);
         context.SetupGet(c => c.ConnectionAborted).Returns(_token);
-        context.SetupGet(c => c.Features).Returns(new FeatureCollection());
+        var features = new FeatureCollection();
+        var http = new DefaultHttpContext();
+        http.Request.Headers["X-User-Id"] = "keycloak-user";
+        features.Set<IHttpContextFeature>(new FakeHttpContextFeature { HttpContext = http });
+        context.SetupGet(c => c.Features).Returns(features);
+        context.SetupGet(c => c.Items).Returns(new Dictionary<object, object?>());
+        _identity
+            .Setup(identity => identity.ResolvePlayerIdAsync("keycloak-user", _token))
+            .ReturnsAsync(Caller);
         _clients
             .Setup(clients => clients.Group(CombatHub.GroupName(_view.CombatId)))
             .Returns(_group.Object);
@@ -48,12 +62,17 @@ public sealed class CombatHubTests : IDisposable
             .Setup(clients => clients.OthersInGroup(CombatHub.GroupName(_view.CombatId)))
             .Returns(_others.Object);
 
-        _hub = new CombatHub(_mediator.Object, _reporter.Object, Logger.None)
+        _hub = new CombatHub(_mediator.Object, _reporter.Object, _identity.Object, Logger.None)
         {
             Context = context.Object,
             Groups = _groups.Object,
             Clients = _clients.Object,
         };
+    }
+
+    private sealed class FakeHttpContextFeature : IHttpContextFeature
+    {
+        public HttpContext? HttpContext { get; set; }
     }
 
     public static TheoryData<Exception, string> Failures =>
@@ -64,6 +83,7 @@ public sealed class CombatHubTests : IDisposable
                 CombatCommandErrorCodes.Validation
             },
             { new CombatNotFoundException(Guid.NewGuid()), CombatCommandErrorCodes.NotFound },
+            { new CombatAccessDeniedException(Guid.NewGuid()), CombatCommandErrorCodes.Forbidden },
             {
                 new ConsumableRejectedException("No potion left.", new InvalidOperationException()),
                 CombatCommandErrorCodes.Refused
@@ -270,12 +290,94 @@ public sealed class CombatHubTests : IDisposable
         _mediator.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task JoinCombat_SendsThePlayerBehindTheConnection()
+    {
+        SetupJoin(_view);
+
+        await _hub.JoinCombat(new JoinCombatRequest(_view.CombatId));
+
+        _mediator.Verify(
+            mediator => mediator.Send(new JoinCombatCommand(_view.CombatId, Caller), _token),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task JoinCombat_UnknownUser_IsForbiddenAndNeverReachesTheUseCase()
+    {
+        _identity
+            .Setup(identity => identity.ResolvePlayerIdAsync("keycloak-user", _token))
+            .ReturnsAsync((Guid?)null);
+
+        CombatCommandResult result = await _hub.JoinCombat(new JoinCombatRequest(_view.CombatId));
+
+        result.Error!.Code.Should().Be(CombatCommandErrorCodes.Forbidden);
+        _mediator.VerifyNoOtherCalls();
+        _groups.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SubmitAction_WithoutUserHeader_IsForbidden()
+    {
+        var anonymous = new Mock<HubCallerContext>();
+        anonymous.SetupGet(c => c.ConnectionId).Returns(ConnectionId);
+        anonymous.SetupGet(c => c.ConnectionAborted).Returns(_token);
+        anonymous.SetupGet(c => c.Features).Returns(new FeatureCollection());
+        anonymous.SetupGet(c => c.Items).Returns(new Dictionary<object, object?>());
+        _hub.Context = anonymous.Object;
+
+        CombatCommandResult result = await _hub.SubmitAction(Action("attack"));
+
+        result.Error!.Code.Should().Be(CombatCommandErrorCodes.Forbidden);
+        _identity.VerifyNoOtherCalls();
+        _mediator.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SubmitAction_SendsThePlayerBehindTheConnectionAsTheCaller()
+    {
+        SubmitActionRequest request = Action("attack");
+        _mediator
+            .Setup(mediator => mediator.Send(It.IsAny<SubmitCombatActionCommand>(), _token))
+            .ThrowsAsync(new CombatAccessDeniedException(request.CombatId));
+
+        CombatCommandResult result = await _hub.SubmitAction(request);
+
+        result.Error!.Code.Should().Be(CombatCommandErrorCodes.Forbidden);
+        _mediator.Verify(
+            mediator =>
+                mediator.Send(
+                    It.Is<SubmitCombatActionCommand>(command =>
+                        command.CallerPlayerId == Caller && command.ActorId == request.ActorId
+                    ),
+                    _token
+                ),
+            Times.Once
+        );
+        _group.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task TheCallerIsResolvedOncePerConnection()
+    {
+        SetupJoin(_view);
+
+        await _hub.JoinCombat(new JoinCombatRequest(_view.CombatId));
+        await _hub.JoinCombat(new JoinCombatRequest(_view.CombatId));
+
+        _identity.Verify(
+            identity => identity.ResolvePlayerIdAsync("keycloak-user", _token),
+            Times.Once
+        );
+    }
+
     private SubmitActionRequest Action(string type) =>
         new(Guid.NewGuid(), _view.CombatId, Guid.NewGuid(), type, Guid.NewGuid(), null);
 
     private void SetupJoin(CombatView view) =>
         _mediator
-            .Setup(mediator => mediator.Send(new JoinCombatCommand(_view.CombatId), _token))
+            .Setup(mediator => mediator.Send(new JoinCombatCommand(_view.CombatId, Caller), _token))
             .ReturnsAsync(view);
 
     private CombatView Finished(CombatResult result) =>
