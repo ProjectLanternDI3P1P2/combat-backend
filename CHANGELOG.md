@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.9.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.8.0...v1.9.0) (2026-12-20)
+
+
+### Added
+
+* **combat:** add the command that passes overdue turns ([b914354](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/b914354c1d54b313fe3cb872faaeaab36e2d2da0))
+* **combat:** ask Player who a connected user is ([13bf6f0](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/13bf6f037eebe986f9bb62042e6f51d70a667c67))
+* **combat:** decide who may act and how long a turn lasts ([6bd6b15](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/6bd6b154c09f83d13c21d9f5446f2106458ea794))
+* **combat:** keep the owner and the missed turns of a fighter ([a26b4ef](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/a26b4efb45a1db873908421b1313d73991029046))
+* **combat:** multiplayer authorization and active turn timer ([17665cd](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/17665cd1b090ef66371c52c7f71dcfc2c8e8b10e))
+* **combat:** pass overdue turns from a background worker ([8123d0c](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/8123d0c6bff750377832a83a8ac788b3aa3b91fb))
+* **combat:** refuse a join or an action from a player who owns no such hero ([435dd21](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/435dd21f9a4b1058d1033371b207555960e3387e))
+* **combat:** store the owner and the missed turns of a fighter ([c074362](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/c0743620f4d4e07150aee9b15d5c4e41c491dbd9))
+* **combat:** take the owner of each hero when a combat opens ([10290d7](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/10290d7f70d424fa6bff6ef9bbb516ed119bea31))
+
+
+### Fixed
+
+* **combat:** reconcile multiplayer with current dev contracts and tests ([634a887](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/634a8877d7342586c798e5d9a59af395a6c58c84))
+
 ## [1.8.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.7.0...v1.8.0) (2026-12-18)
 
 
