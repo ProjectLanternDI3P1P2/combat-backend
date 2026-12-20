@@ -72,6 +72,7 @@ public sealed class CombatInstance
         RunId = context.RunId;
         Floor = context.Floor;
         RoomId = context.RoomId;
+        SpectatorPlayerIds = context.SpectatorPlayerIds ?? [];
     }
 
     public Guid CombatId { get; }
@@ -97,6 +98,9 @@ public sealed class CombatInstance
     public int Floor { get; }
 
     public int RoomId { get; }
+
+    /// <summary>Players of the run whose hero is knocked out: they watch the combat, without acting.</summary>
+    public IReadOnlyList<Guid> SpectatorPlayerIds { get; }
 
     public CombatResult? Result { get; private set; }
     public int Round { get; private set; }
@@ -257,9 +261,10 @@ public sealed class CombatInstance
     public Fighter? Find(Guid fighterId) =>
         _fighters.Find(fighter => fighter.FighterId == fighterId);
 
-    /// <summary>True when the player owns at least one hero of the combat.</summary>
-    public bool HasHeroOwnedBy(Guid playerId) =>
-        _fighters.Exists(fighter => fighter.IsHero && fighter.OwnerPlayerId == playerId);
+    /// <summary>True when the player owns a hero of the combat, or watches it as a spectator.</summary>
+    public bool CanBeJoinedBy(Guid playerId) =>
+        _fighters.Exists(fighter => fighter.IsHero && fighter.OwnerPlayerId == playerId)
+        || SpectatorPlayerIds.Contains(playerId);
 
     /// <summary>True when the fighter is a hero of the combat that the player owns.</summary>
     public bool IsHeroOwnedBy(Guid fighterId, Guid playerId) =>
@@ -880,8 +885,14 @@ public sealed class CombatInstance
     }
 }
 
-/// <summary>Where the encounter happened in the dungeon.</summary>
-public sealed record CombatContext(Guid RunId, int Floor, int RoomId)
+/// <summary>Where the encounter happened in the dungeon, and who watches it from there.</summary>
+/// <param name="SpectatorPlayerIds">Players whose hero is knocked out; null: nobody.</param>
+public sealed record CombatContext(
+    Guid RunId,
+    int Floor,
+    int RoomId,
+    IReadOnlyList<Guid>? SpectatorPlayerIds = null
+)
 {
     public static CombatContext None { get; } = new(Guid.Empty, 1, 0);
 }

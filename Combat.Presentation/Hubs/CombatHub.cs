@@ -21,8 +21,8 @@ namespace Combat.Presentation.Hubs;
 /// </summary>
 /// <remarks>
 /// Authorization (ADR-GLOB-014): the X-User-Id of the connection is resolved to its Player id,
-/// once per connection. Only a player who owns a hero of the combat may join it, and an action
-/// is accepted only for a hero that player owns. Anything else answers <c>forbidden</c>.
+/// once per connection. Only a player who owns a hero of the combat may join it, or watch it when
+/// their hero is knocked out, and an action is accepted only for a hero that player owns. Anything else answers <c>forbidden</c>.
 /// </remarks>
 public sealed class CombatHub(
     IMediator mediator,

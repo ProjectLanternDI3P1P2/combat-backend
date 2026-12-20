@@ -51,6 +51,7 @@ public sealed class CombatInstanceRepositoryTests
 
         result!.Fighters.Single(fighter => fighter.IsHero).OwnerPlayerId.Should().Be(owner);
         result.Fighters.Single(fighter => !fighter.IsHero).OwnerPlayerId.Should().BeNull();
+        result.SpectatorPlayerIds.Should().Equal(Spectator);
     }
 
     [Fact]
@@ -224,6 +225,8 @@ public sealed class CombatInstanceRepositoryTests
         result.Should().BeNull();
     }
 
+    private static readonly Guid Spectator = Guid.NewGuid();
+
     private static CombatDbContext CreateInMemoryDbContext()
     {
         var options = new DbContextOptionsBuilder<CombatDbContext>()
@@ -282,7 +285,8 @@ public sealed class CombatInstanceRepositoryTests
                 ),
                 Fighter.CreateMonster(Guid.NewGuid(), "Cave Goblin", 1, monsterState),
             ],
-            DateTimeOffset.UtcNow
+            DateTimeOffset.UtcNow,
+            new CombatContext(Guid.NewGuid(), 1, 3, [Spectator])
         );
     }
 }

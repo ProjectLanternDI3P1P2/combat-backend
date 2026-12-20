@@ -112,7 +112,12 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
     private static CombatInstance ToDomain(CombatInstanceRecord record)
     {
         var progress = new CombatProgress(
-            new CombatContext(record.RunId, Math.Max(1, record.Floor), record.RoomId),
+            new CombatContext(
+                record.RunId,
+                Math.Max(1, record.Floor),
+                record.RoomId,
+                Deserialize<Guid>(record.SpectatorPlayerIdsJson)
+            ),
             record.Result,
             record.Round,
             record.Turn,
@@ -195,6 +200,10 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             CommandId = combat.CommandId,
             EncounterType = combat.EncounterType,
             StartedAt = combat.StartedAt,
+            SpectatorPlayerIdsJson = JsonSerializer.Serialize(
+                combat.SpectatorPlayerIds,
+                JsonOptions
+            ),
         };
         CopyProgress(combat, record);
 

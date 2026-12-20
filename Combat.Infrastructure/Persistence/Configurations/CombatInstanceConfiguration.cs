@@ -30,6 +30,11 @@ public sealed class CombatInstanceConfiguration : IEntityTypeConfiguration<Comba
         builder.Property(instance => instance.Floor).HasColumnName("CombatFloor");
         builder.Property(instance => instance.RoomId).HasColumnName("CombatRoomId");
         builder
+            .Property(instance => instance.SpectatorPlayerIdsJson)
+            .HasColumnType("jsonb")
+            .HasDefaultValueSql("'[]'::jsonb")
+            .HasColumnName("CombatSpectatorPlayerIds");
+        builder
             .Property(instance => instance.Result)
             .HasConversion<string>()
             .HasMaxLength(20)
