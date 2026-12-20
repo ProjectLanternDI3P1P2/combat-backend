@@ -34,7 +34,8 @@ public sealed class CombatGrpcService(IMediator mediator, ILogger logger)
             .. request.Participants.Select(participant => new AppParticipant(
                 ParseGuid(participant.HeroId, "participants.hero_id"),
                 participant.HasCurrentHp ? participant.CurrentHp : null,
-                participant.HasCurrentMana ? participant.CurrentMana : null
+                participant.HasCurrentMana ? participant.CurrentMana : null,
+                ParseGuid(participant.PlayerId, "participants.player_id")
             )),
         ];
         List<AppMonster> monsters =

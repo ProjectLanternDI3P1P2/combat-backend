@@ -249,7 +249,74 @@ public sealed class CombatInstanceEngineTests
 
         events.Select(e => e.Type).Should().StartWith(FightEventType.TurnTimedOut);
         combat.ActiveFighterId.Should().Be(hero.FighterId);
-        combat.TurnDeadline.Should().Be(Now.AddSeconds(2 * TurnSeconds));
+        // The hero let a turn pass: its next one is half as long.
+        combat.TurnDeadline.Should().Be(Now.AddSeconds(TurnSeconds + (TurnSeconds / 2)));
+    }
+
+    [Fact]
+    public void ApplyExpiredTurns_ARunOfMissedTurns_HalvesEachTimeDownToTenSeconds()
+    {
+        Fighter hero = Hero(speed: 20);
+        CombatInstance combat = Start([hero], [Monster(hp: 5000)], turnSeconds: 60);
+        List<int?> lengths = [combat.CurrentTurnDurationSeconds];
+
+        for (int missed = 0; missed < 5; missed++)
+        {
+            combat.ApplyExpiredTurns(_dice, combat.TurnDeadline!.Value);
+            lengths.Add(combat.CurrentTurnDurationSeconds);
+        }
+
+        lengths.Should().Equal(60, 30, 15, 10, 10, 10);
+        hero.ConsecutiveTimeouts.Should().Be(5);
+    }
+
+    [Fact]
+    public void Submit_AnActionPutsTheTurnLengthBack()
+    {
+        Fighter hero = Hero(speed: 20);
+        CombatInstance combat = Start([hero], [Monster(hp: 5000)], turnSeconds: 60);
+        combat.ApplyExpiredTurns(_dice, combat.TurnDeadline!.Value);
+        combat.ApplyExpiredTurns(_dice, combat.TurnDeadline!.Value);
+        combat.CurrentTurnDurationSeconds.Should().Be(15);
+
+        combat.Submit(
+            new FightAction(Guid.NewGuid(), hero.FighterId, FightActionType.Pass, null, null),
+            _dice,
+            combat.TurnDeadline!.Value.AddSeconds(-1)
+        );
+
+        hero.ConsecutiveTimeouts.Should().Be(0);
+        combat.CurrentTurnDurationSeconds.Should().Be(60);
+    }
+
+    [Fact]
+    public void ApplyExpiredTurns_OnlyTheHeroWhoMissedGetsAShorterTurn()
+    {
+        Fighter slacker = Hero(speed: 20);
+        Fighter player = Hero(speed: 10);
+        CombatInstance combat = Start(
+            [slacker, player],
+            [Monster(hp: 5000, speed: 1)],
+            turnSeconds: 60
+        );
+
+        combat.ApplyExpiredTurns(_dice, combat.TurnDeadline!.Value);
+
+        combat.ActiveFighterId.Should().Be(player.FighterId);
+        combat.CurrentTurnDurationSeconds.Should().Be(60, "the other hero has missed nothing");
+        slacker.ConsecutiveTimeouts.Should().Be(1);
+        player.ConsecutiveTimeouts.Should().Be(0);
+    }
+
+    [Fact]
+    public void CurrentTurnDuration_NeverExceedsTheBaseNorGoesBelowItWhenTheBaseIsShort()
+    {
+        Fighter hero = Hero(speed: 20);
+        CombatInstance combat = Start([hero], [Monster(hp: 5000)], turnSeconds: 5);
+
+        combat.ApplyExpiredTurns(_dice, combat.TurnDeadline!.Value);
+
+        combat.CurrentTurnDurationSeconds.Should().Be(5);
     }
 
     [Fact]
@@ -669,7 +736,8 @@ public sealed class CombatInstanceEngineTests
         IReadOnlyList<Fighter> heroes,
         IReadOnlyList<Fighter> monsters,
         EncounterType encounter = EncounterType.Enemy,
-        IDice? dice = null
+        IDice? dice = null,
+        int turnSeconds = TurnSeconds
     )
     {
         CombatInstance combat = CombatInstance.Create(
@@ -682,7 +750,7 @@ public sealed class CombatInstanceEngineTests
             Now,
             new CombatContext(Guid.NewGuid(), 1, 3)
         );
-        combat.Start(dice ?? _dice, Now, TurnSeconds);
+        combat.Start(dice ?? _dice, Now, turnSeconds);
         return combat;
     }
 

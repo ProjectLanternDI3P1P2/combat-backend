@@ -15,7 +15,7 @@ additive, ADR-GLOB-007) :
 | `session_id`, `encounter_id`, `command_id` | Session, rencontre (= clé d'idempotence côté Dungeon), commande. Une rencontre ne crée jamais deux combats. |
 | `encounter_type` | `ENEMY` (collision) ou `BOSS`. |
 | `run_id`, `floor` (1-basé), `room_id` | Où a eu lieu la rencontre. |
-| `participants[]` | Héros du groupe (`hero_id`) et, s'ils sont connus, les PV/mana qu'il leur reste dans la run (`current_hp`, `current_mana`). |
+| `participants[]` | Héros du groupe (`hero_id`), **le joueur qui le possède (`player_id`, obligatoire)** et, s'ils sont connus, les PV/mana qu'il leur reste dans la run (`current_hp`, `current_mana`). |
 | `monsters[]` | Un élément par mob engagé : `element_id` (id du mob Dungeon) et `is_boss`. |
 | `dungeon_level` | Niveau de donjon de la run (1-basé, optionnel) : Player l'augmente après chaque donjon gagné. NG+ = `dungeon_level` − 1. Absent : 1 ; inférieur à 1 : refusé. |
 
@@ -70,13 +70,25 @@ en pourcentage, que le coup du héros actif manque ce monstre ; il vaut `null` p
 participant hors combat ou quand aucun héros n'est actif.
 `JoinCombat` renvoie l'état à l'appelant et envoie le même état aux autres clients
 de la room par `CombatStateChanged`.
+
+**Autorisation** (ADR-GLOB-014). Le hub résout l'`X-User-Id` de la connexion en
+identifiant Player (`PlayerIdentityService/ResolvePlayerId`), une fois par connexion.
+`JoinCombat` n'est accepté que d'un joueur qui possède au moins un héros du combat.
+`SubmitAction` et `PassTurn` ne sont acceptés que pour un `actorId` qui est un héros
+possédé par ce joueur ; un monstre, un identifiant inconnu ou le héros d'un autre
+joueur donnent la même réponse. Une identité absente ou inconnue est refusée de la
+même façon. Le refus est `accepted: false` avec le code **`forbidden`** et le message
+« You cannot play in this combat. » ; il ne change rien et n'ajoute personne à la room.
+Player indisponible : `internal`, rien n'est joué. Le propriétaire d'un héros est
+enregistré à la création du combat (`CombatFighterOwnerPlayerId`) ; un combat créé
+avant cette évolution n'a pas de propriétaire et personne ne peut le rejoindre.
 Le moteur reprend les règles de la boucle de combat : initiative par vitesse,
 une action par tour, tours des monstres joués par le serveur, esquive,
 critique (10 % pour un héros, chance propre à chaque monstre, x1,5), défense (-50 %). Il n'y a pas de fuite : un combat se termine par une victoire
 ou une défaite, et une demande de fuite est refusée sans rien modifier.
-Le timer est **paresseux** : un tour dont l'échéance est passée est passé au
-prochain `JoinCombat` ou à la prochaine commande. `GET /api/v1/combats/{id}`
-donne une lecture seule.
+Le timer est **actif** (ADR-GLOB-014) : un worker (`ActiveTurnTimerWorker`, sur chaque instance, toutes les `Combat:TimerTickSeconds`, 1 s) cherche les combats dont l'échéance est passée, passe le tour du héros, enregistre, diffuse `CombatStateChanged` à la room et, si le combat est fini, le rapporte à Dungeon. Deux instances peuvent viser le même combat : la version de ligne (`xmin`) laisse passer l'une, l'autre l'abandonne, et un tour déjà passé n'est plus en retard. Un joueur absent ne bloque donc plus personne. `JoinCombat` et chaque commande passent encore les tours en retard avant tout, comme filet de sécurité.
+
+**Durée d'un tour.** 60 secondes par défaut (`Combat:TurnDurationSeconds`). Chaque tour d'un héros passé par l'horloge divise par deux le tour suivant **de ce héros** : 60, 30, 15, puis 10 secondes, qui est le minimum (jamais au-dessus de la durée de base). Une action du joueur remet son tour à la durée de base. Le compteur (`ConsecutiveTimeouts`) est enregistré avec le combattant. `turnDurationSeconds` du snapshot est la durée du tour en cours, `turnDeadline` son échéance UTC : le client dessine son compte à rebours avec ces deux valeurs. `Combat:ActiveTimerEnabled` à `false` coupe le worker.
 
 À la fin, Combat rapporte l'issue à Dungeon (`DungeonCombatService/
 ReportCombatResult`, `command_id` = `combat_id`) hors transaction. Un échec

@@ -19,5 +19,7 @@ public sealed record FighterSnapshot
     public IEnumerable<FighterEffect>? Effects { get; init; }
     public FighterVisual? Visual { get; init; }
     public bool IsDefending { get; init; }
+    public Guid? OwnerPlayerId { get; init; }
+    public int ConsecutiveTimeouts { get; init; }
     public IEnumerable<FighterItem>? Items { get; init; }
 }

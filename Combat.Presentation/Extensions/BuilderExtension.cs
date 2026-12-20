@@ -1,3 +1,4 @@
+using Combat.Application.Models;
 using Combat.Presentation.BackgroundServices;
 using Combat.Presentation.Extensions.LogExtension;
 using Combat.Presentation.Grpc.Interceptors;
@@ -58,6 +59,15 @@ public static class BuilderExtension
             );
         }
         builder.Services.AddHostedService<PendingCombatReportsWorker>();
+        // Bound here as well as by the Options pattern: the worker is only added when it is on.
+        if (
+            builder
+                .Configuration.GetSection(CombatOptions.SectionName)
+                .Get<CombatOptions>()
+                ?.ActiveTimerEnabled
+            ?? true
+        )
+            builder.Services.AddHostedService<ActiveTurnTimerWorker>();
         builder.Services.AddGrpc(options =>
         {
             options.Interceptors.Add<CorrelationIdInterceptor>();

@@ -29,6 +29,19 @@ public sealed class SubmitCombatActionCommandHandler(
         CombatInstance combat = await repository.GetByIdAsync(request.CombatId, cancellationToken)
             ?? throw new CombatNotFoundException(request.CombatId);
 
+        // Before anything else, a replay included: a refused caller changes and learns nothing.
+        if (!combat.IsHeroOwnedBy(request.ActorId, request.CallerPlayerId))
+        {
+            logger.Warning(
+                "Combat {CombatId}: command {CommandId} refused, player {PlayerId} does not own {ActorId}.",
+                combat.CombatId,
+                request.CommandId,
+                request.CallerPlayerId,
+                request.ActorId
+            );
+            throw new CombatAccessDeniedException(request.CombatId);
+        }
+
         logger.Information(
             "Combat {CombatId}: {ActionType} received from {ActorId}, command {CommandId}.",
             combat.CombatId,

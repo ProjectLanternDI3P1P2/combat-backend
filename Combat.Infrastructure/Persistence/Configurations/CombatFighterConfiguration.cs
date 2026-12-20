@@ -21,6 +21,9 @@ public sealed class CombatFighterConfiguration : IEntityTypeConfiguration<Combat
             .HasColumnName("CombatFighterType");
         builder.Property(fighter => fighter.ExternalId).HasColumnName("CombatFighterExternalId");
         builder
+            .Property(fighter => fighter.OwnerPlayerId)
+            .HasColumnName("CombatFighterOwnerPlayerId");
+        builder
             .Property(fighter => fighter.Name)
             .HasMaxLength(100)
             .HasColumnName("CombatFighterName");
@@ -28,6 +31,9 @@ public sealed class CombatFighterConfiguration : IEntityTypeConfiguration<Combat
         builder
             .Property(fighter => fighter.IsFromMockedData)
             .HasColumnName("CombatFighterIsFromMockedData");
+        builder
+            .Property(fighter => fighter.ConsecutiveTimeouts)
+            .HasColumnName("CombatFighterConsecutiveTimeouts");
         builder.Property(fighter => fighter.CurrentHp).HasColumnName("CombatFighterCurrentHp");
         builder.Property(fighter => fighter.MaxHp).HasColumnName("CombatFighterMaxHp");
         builder.Property(fighter => fighter.CurrentMana).HasColumnName("CombatFighterCurrentMana");
