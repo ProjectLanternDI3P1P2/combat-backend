@@ -11,6 +11,17 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    public async Task LockEncounterAsync(Guid encounterId, CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.IsNpgsql() && dbContext.Database.CurrentTransaction is not null)
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({"encounter:" + encounterId.ToString()}, 0))",
+                cancellationToken
+            );
+        }
+    }
+
     public async Task<CombatInstance?> GetByCommandIdAsync(
         Guid commandId,
         CancellationToken cancellationToken

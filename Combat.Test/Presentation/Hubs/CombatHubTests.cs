@@ -169,6 +169,9 @@ public sealed class CombatHubTests : IDisposable
         result.Snapshot!.Status.Should().Be("finished");
         result.Snapshot.Result.Should().Be(expected);
         result.Snapshot.Turn.Should().BeNull();
+        result
+            .Snapshot.Round.Should()
+            .Be(_view.Round, "the end screen tells how many rounds it took");
         _reporter.Verify(
             reporter => reporter.ReportAsync(_view.CombatId, CancellationToken.None),
             Times.Once

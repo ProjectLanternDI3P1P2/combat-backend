@@ -4,6 +4,12 @@ namespace Combat.Domain.Repositories;
 
 public interface ICombatInstanceRepository
 {
+    /// <summary>
+    /// Makes every other creation for the same encounter wait for the end of the current
+    /// transaction: several players reach the fight at once, and Dungeon asks for it from each.
+    /// </summary>
+    Task LockEncounterAsync(Guid encounterId, CancellationToken cancellationToken);
+
     /// <summary>Returns the combat created by the given command, or null when it does not exist yet.</summary>
     Task<CombatInstance?> GetByCommandIdAsync(Guid commandId, CancellationToken cancellationToken);
 

@@ -91,6 +91,28 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateCombat_SameEncounterAskedByEveryPlayerAtOnce_OpensOneCombat()
+    {
+        CombatService.CombatServiceClient client = CreateClient();
+        CreateCombatRequest request = Request(monsters: 1);
+
+        CreateCombatResponse[] responses = await Task.WhenAll(
+            Enumerable
+                .Range(0, 4)
+                .Select(_ =>
+                    client
+                        .CreateCombatAsync(
+                            request,
+                            cancellationToken: TestContext.Current.CancellationToken
+                        )
+                        .ResponseAsync
+                )
+        );
+
+        responses.Select(response => response.CombatId).Distinct().Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task CreateCombat_ReusedCommandIdWithAnotherPack_ReturnsAlreadyExists()
     {
         CombatService.CombatServiceClient client = CreateClient();
