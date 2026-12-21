@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.1](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.10.0...v1.10.1) (2026-12-21)
+
+
+### Fixed
+
+* **combat:** open one fight per encounter, and send the round ([b586769](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/b586769ebd29eaed8b12f013cb6e69de41f15771))
+* **combat:** open one fight when every player asks for it at once ([bc6811a](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/bc6811ab782aa584a24f141d669f0508c5d092c2))
+* **combat:** send the round of a finished fight ([b0855bc](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/b0855bc48502f76228fa04360e5cb86fa083deea))
+
 ## [1.10.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.9.0...v1.10.0) (2026-12-21)
 
 
