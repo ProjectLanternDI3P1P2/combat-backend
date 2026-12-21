@@ -416,6 +416,13 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("CombatSessionId");
 
+                    b.Property<string>("SpectatorPlayerIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("CombatSpectatorPlayerIds")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
                     b.Property<DateTimeOffset>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("CombatStartedAt");

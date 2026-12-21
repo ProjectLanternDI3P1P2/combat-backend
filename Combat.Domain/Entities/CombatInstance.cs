@@ -31,6 +31,9 @@ public sealed class CombatInstance
 
     private const int CriticalDamagePercent = 150;
 
+    /// <summary>Chance that a monster goes for the weakest hero instead of any of them.</summary>
+    private const int FocusWeakestPercent = 40;
+
     /// <summary>Chance to miss between equally fast fighters; each point of speed moves it by 1%.</summary>
     private const int BaseMissChancePercent = 5;
     private const int MinMissChancePercent = 3;
@@ -69,6 +72,7 @@ public sealed class CombatInstance
         RunId = context.RunId;
         Floor = context.Floor;
         RoomId = context.RoomId;
+        SpectatorPlayerIds = context.SpectatorPlayerIds ?? [];
     }
 
     public Guid CombatId { get; }
@@ -94,6 +98,9 @@ public sealed class CombatInstance
     public int Floor { get; }
 
     public int RoomId { get; }
+
+    /// <summary>Players of the run whose hero is knocked out: they watch the combat, without acting.</summary>
+    public IReadOnlyList<Guid> SpectatorPlayerIds { get; }
 
     public CombatResult? Result { get; private set; }
     public int Round { get; private set; }
@@ -254,9 +261,10 @@ public sealed class CombatInstance
     public Fighter? Find(Guid fighterId) =>
         _fighters.Find(fighter => fighter.FighterId == fighterId);
 
-    /// <summary>True when the player owns at least one hero of the combat.</summary>
-    public bool HasHeroOwnedBy(Guid playerId) =>
-        _fighters.Exists(fighter => fighter.IsHero && fighter.OwnerPlayerId == playerId);
+    /// <summary>True when the player owns a hero of the combat, or watches it as a spectator.</summary>
+    public bool CanBeJoinedBy(Guid playerId) =>
+        _fighters.Exists(fighter => fighter.IsHero && fighter.OwnerPlayerId == playerId)
+        || SpectatorPlayerIds.Contains(playerId);
 
     /// <summary>True when the fighter is a hero of the combat that the player owns.</summary>
     public bool IsHeroOwnedBy(Guid fighterId, Guid playerId) =>
@@ -774,14 +782,31 @@ public sealed class CombatInstance
         );
     }
 
-    /// <summary>A monster strikes a hero still standing, at random.</summary>
+    /// <summary>A monster strikes a hero still standing.</summary>
     private void PlayMonster(Fighter monster, List<FightEvent> produced, IDice dice)
     {
-        List<Fighter> heroes = Standing(FighterType.Hero);
-        Fighter target = dice.Pick(heroes);
+        Fighter target = ChooseTarget(dice);
         Record(produced, FightEventType.Attacked, monster, target);
         Strike(monster, target, 100, produced, dice);
     }
+
+    /// <summary>
+    /// Often the hero with the smallest share of its hit points left (any of them on a tie),
+    /// otherwise any hero: nobody can count on the order of the blows.
+    /// </summary>
+    private Fighter ChooseTarget(IDice dice)
+    {
+        List<Fighter> heroes = Standing(FighterType.Hero);
+        if (heroes.Count > 1 && dice.Chance(FocusWeakestPercent))
+        {
+            int lowest = heroes.Min(HpPercent);
+            heroes = heroes.FindAll(hero => HpPercent(hero) == lowest);
+        }
+
+        return dice.Pick(heroes);
+    }
+
+    private static int HpPercent(Fighter fighter) => fighter.CurrentHp * 100 / fighter.MaxHp;
 
     private void CheckEnd(List<FightEvent> produced)
     {
@@ -860,8 +885,14 @@ public sealed class CombatInstance
     }
 }
 
-/// <summary>Where the encounter happened in the dungeon.</summary>
-public sealed record CombatContext(Guid RunId, int Floor, int RoomId)
+/// <summary>Where the encounter happened in the dungeon, and who watches it from there.</summary>
+/// <param name="SpectatorPlayerIds">Players whose hero is knocked out; null: nobody.</param>
+public sealed record CombatContext(
+    Guid RunId,
+    int Floor,
+    int RoomId,
+    IReadOnlyList<Guid>? SpectatorPlayerIds = null
+)
 {
     public static CombatContext None { get; } = new(Guid.Empty, 1, 0);
 }

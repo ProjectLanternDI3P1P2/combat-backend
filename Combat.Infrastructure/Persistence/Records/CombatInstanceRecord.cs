@@ -16,6 +16,7 @@ public sealed class CombatInstanceRecord
     public Guid RunId { get; set; }
     public int Floor { get; set; }
     public int RoomId { get; set; }
+    public string SpectatorPlayerIdsJson { get; set; } = "[]";
     public CombatResult? Result { get; set; }
     public int Round { get; set; }
     public int Turn { get; set; }
