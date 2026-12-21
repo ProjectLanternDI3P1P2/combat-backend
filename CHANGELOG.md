@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.10.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.9.0...v1.10.0) (2026-12-21)
+
+
+### Added
+
+* **combat:** let monsters go for the weakest hero now and then ([aa0dc16](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/aa0dc1631c5034a79a16ab4354208cbc5ed00635))
+* **combat:** let players whose hero is knocked out watch the fight ([72c004b](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/72c004b9a6752ef034d23d1bb99fb17caef573d3))
+* **combat:** weakest-hero targeting and spectators ([0e1b9f9](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/0e1b9f98ac54bcc5ef17a70eebcde7d98c80600f))
+
 ## [1.9.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.8.0...v1.9.0) (2026-12-20)
 
 
