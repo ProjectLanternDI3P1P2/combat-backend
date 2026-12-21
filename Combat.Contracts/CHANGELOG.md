@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v5.0.0...contracts-v6.0.0) (2026-12-21)
+
+
+### Added
+
+* **combat:** let players whose hero is knocked out watch the fight ([72c004b](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/72c004b9a6752ef034d23d1bb99fb17caef573d3))
+* **combat:** weakest-hero targeting and spectators ([0e1b9f9](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/0e1b9f98ac54bcc5ef17a70eebcde7d98c80600f))
+
 ## [5.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v4.0.0...contracts-v5.0.0) (2026-12-20)
 
 
