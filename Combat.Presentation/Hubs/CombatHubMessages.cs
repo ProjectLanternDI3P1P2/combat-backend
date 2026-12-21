@@ -53,6 +53,7 @@ public sealed record CombatCommandResult(
 }
 
 /// <summary>Combat snapshot sent to clients; field names are the wire contract.</summary>
+/// <param name="Round">The round being played, or the last one once the combat is over.</param>
 public sealed record CombatSnapshotDto(
     Guid Id,
     Guid RunId,
@@ -61,6 +62,7 @@ public sealed record CombatSnapshotDto(
     string Status,
     string? Result,
     int Floor,
+    int Round,
     CombatTurnDto? Turn,
     IReadOnlyList<Guid> UpcomingTurns,
     IReadOnlyList<CombatFighterDto> Fighters,
@@ -84,6 +86,7 @@ public sealed record CombatSnapshotDto(
                 _ => null,
             },
             view.Floor,
+            view.Round,
             view.ActiveFighterId is { } actorId
                 ? new CombatTurnDto(
                     view.Turn,

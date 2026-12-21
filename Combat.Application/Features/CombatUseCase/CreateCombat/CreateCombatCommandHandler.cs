@@ -27,6 +27,9 @@ public sealed class CreateCombatCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        // The second request waits here, then finds the combat of the first instead of failing on
+        // a duplicate key.
+        await combatInstanceRepository.LockEncounterAsync(request.EncounterId, cancellationToken);
         CombatInstance? replayedCombat = await combatInstanceRepository.GetByCommandIdAsync(
             request.CommandId,
             cancellationToken
