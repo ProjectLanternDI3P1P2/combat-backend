@@ -74,7 +74,12 @@ public sealed class CreateCombatCommandHandler(
             request.EncounterType,
             fighters,
             now,
-            new CombatContext(request.RunId, request.Floor, request.RoomId)
+            new CombatContext(
+                request.RunId,
+                request.Floor,
+                request.RoomId,
+                request.SpectatorPlayerIds
+            )
         );
         combat.Start(dice, now, combatOptions.Value.TurnDurationSeconds);
 

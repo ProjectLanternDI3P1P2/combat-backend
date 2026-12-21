@@ -717,6 +717,21 @@ public sealed class CombatInstanceEngineTests
         combat.HeroDodgeChanceOf(standing).Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData(40, 2)]
+    [InlineData(41, 0)]
+    public void Monster_GoesForTheWeakestHeroOnlyWhenTheRollSaysSo(int roll, int expectedHero)
+    {
+        Fighter[] heroes = [Hero(hp: 100), Hero(hp: 80), Hero(hp: 30)];
+
+        CombatInstance combat = Start(heroes, [Monster(speed: 50)], dice: new MiddleDice(roll));
+
+        combat
+            .Events.Single(fightEvent => fightEvent.Type == FightEventType.Attacked)
+            .TargetId.Should()
+            .Be(heroes[expectedHero].FighterId);
+    }
+
     [Fact]
     public void DodgeChanceOf_NoActiveHero_IsNull()
     {

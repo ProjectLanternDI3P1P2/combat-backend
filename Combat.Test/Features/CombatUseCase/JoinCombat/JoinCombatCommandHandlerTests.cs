@@ -18,6 +18,7 @@ public sealed class JoinCombatCommandHandlerTests
     private readonly Mock<ICombatInstanceRepository> _repository = new();
     private readonly Guid _firstOwner = Guid.NewGuid();
     private readonly Guid _secondOwner = Guid.NewGuid();
+    private readonly Guid _spectator = Guid.NewGuid();
     private readonly CombatInstance _combat;
     private readonly JoinCombatCommandHandler _handler;
 
@@ -43,7 +44,7 @@ public sealed class JoinCombatCommandHandlerTests
             EncounterType.Enemy,
             [first, second, monster],
             now,
-            new CombatContext(Guid.NewGuid(), 1, 3)
+            new CombatContext(Guid.NewGuid(), 1, 3, [_spectator])
         );
         _combat.Start(dice.Object, now, 30);
         _repository
@@ -68,6 +69,20 @@ public sealed class JoinCombatCommandHandlerTests
         );
 
         view.CombatId.Should().Be(_combat.CombatId);
+    }
+
+    [Fact]
+    public async Task Handle_PlayerWhoseHeroIsKnockedOutInTheRun_Watches()
+    {
+        CombatView view = await _handler.Handle(
+            new JoinCombatCommand(_combat.CombatId, _spectator),
+            _token
+        );
+
+        view.CombatId.Should().Be(_combat.CombatId);
+        _combat
+            .Fighters.Should()
+            .OnlyContain(fighter => !_combat.IsHeroOwnedBy(fighter.FighterId, _spectator));
     }
 
     [Fact]

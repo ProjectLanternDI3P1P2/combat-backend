@@ -11,6 +11,7 @@ namespace Combat.Application.Features.CombatUseCase.CreateCombat;
 /// <param name="Participants">Heroes of the party, at least one.</param>
 /// <param name="Monsters">One entry per engaged Dungeon mob, at least one.</param>
 /// <param name="DungeonLevel">1-based dungeon level of the run; NG+ is this level minus one.</param>
+/// <param name="SpectatorPlayerIds">Players whose hero is knocked out: they may watch. Null: nobody.</param>
 public sealed record CreateCombatCommand(
     Guid SessionId,
     Guid EncounterId,
@@ -21,7 +22,8 @@ public sealed record CreateCombatCommand(
     int RoomId,
     IReadOnlyList<EncounterParticipant> Participants,
     IReadOnlyList<EncounterMonster> Monsters,
-    int DungeonLevel = 1
+    int DungeonLevel = 1,
+    IReadOnlyList<Guid>? SpectatorPlayerIds = null
 ) : ICommand<CreateCombatResult>;
 
 /// <param name="CurrentHp">Hit points the hero still has in the run; null: full.</param>

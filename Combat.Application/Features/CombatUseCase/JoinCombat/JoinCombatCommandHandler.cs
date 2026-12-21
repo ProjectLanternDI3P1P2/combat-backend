@@ -23,10 +23,10 @@ public sealed class JoinCombatCommandHandler(
         CombatInstance combat = await repository.GetByIdAsync(request.CombatId, cancellationToken)
             ?? throw new CombatNotFoundException(request.CombatId);
 
-        if (!combat.HasHeroOwnedBy(request.CallerPlayerId))
+        if (!combat.CanBeJoinedBy(request.CallerPlayerId))
         {
             logger.Warning(
-                "Combat {CombatId}: join refused, player {PlayerId} owns none of its heroes.",
+                "Combat {CombatId}: join refused, player {PlayerId} neither owns one of its heroes nor watches it.",
                 combat.CombatId,
                 request.CallerPlayerId
             );
