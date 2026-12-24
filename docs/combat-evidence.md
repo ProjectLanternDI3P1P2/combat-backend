@@ -50,3 +50,11 @@ Les tests d’intégration utilisent `COMBAT_TEST_DATABASE_CONNECTION` et
 `COMBAT_TEST_RABBITMQ_CONNECTION`. Ils vérifient le rechargement au milieu
 d’un combat, les cibles multiples, le rejeu, la perte avant le premier tour
 d’un héros et la reprise de publication après un défaut de routage.
+
+## Lot D · Référentiel du bestiaire
+
+La migration `PublishBestiary` prend un premier instantané des définitions effectivement présentes. La version 1 des anciens C05 reste sans dénominateur historique. À partir de 2, la version est celle en vigueur au démarrage du combat, y compris si sa validation arrive après une nouvelle publication. Les versions se suivent dans l’ordre de `valid_from` en UTC. Une suppression du dernier monstre ferme la version précédente et laisse le taux de collection indéfini.
+
+Les changements d’identifiant, de classe et de population dans `MonsterDefinitions` déclenchent un instantané à la fin de la transaction. Un import groupé ne publie que son résultat final. Les définitions ordinaires, mini-boss et boss sont éligibles selon les classes proposées au générateur. L’instantané contient les types jamais rencontrés. Le nom et le réglage de la puissance ne changent pas le dénominateur.
+
+Le worker publie `combat.bestiary-published.v1` sur `combat.events`, en Protobuf, avec `context_record` au champ 39. Le JSON C11 contient `version`, `valid_from` et `monsters`. Chaque entrée donne `monster_type_id`, `rank`, `eligibility` et `accessible`. Les confirmations du broker, les identifiants stables et les verrous sur les versions en attente permettent un rejeu sans changer la date ou le message. Si le catalogue ne change pas, aucune nouvelle version n’est publiée.

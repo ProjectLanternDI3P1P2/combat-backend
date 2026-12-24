@@ -4,6 +4,7 @@ public sealed class RabbitMqOptions
 {
     public const string SectionName = "RabbitMq";
 
+    public bool PublishBestiary { get; init; }
     public bool PublishEvidence { get; init; }
     public bool ConsumeCombatProofs { get; init; }
     public string DungeonAcceptanceQueueName { get; init; } = "combat.dungeon-acceptance";

@@ -46,8 +46,11 @@ message GameEventEnvelope {
   oneof payload {
     CombatCompleted combat_completed = 27;
     EvidenceBatch evidence_batch = 38;
+    ContextRecord context_record = 39;
   }
 }
+
+message ContextRecord { string record_json = 1; }
 
 message EvidenceBatch {
   string run_id = 1;

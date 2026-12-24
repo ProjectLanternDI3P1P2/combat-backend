@@ -64,6 +64,12 @@ public sealed class CombatProofInbox(CombatDbContext db)
         )
         {
             var envelope = CombatCompletion.Create(combat, row);
+            // A late confirmation must not move this fight into a later catalogue.
+            envelope.CombatCompleted.BestiaryVersion = await Bestiary.VersionAtAsync(
+                db,
+                combat.StartedAt,
+                token
+            );
             row.MessageId = Guid.Parse(envelope.MessageId);
             row.Payload = envelope.ToByteArray();
             if (CombatEvidence.Create(combat, envelope) is { } batch)
