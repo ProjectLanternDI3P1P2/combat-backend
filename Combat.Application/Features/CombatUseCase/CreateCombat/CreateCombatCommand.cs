@@ -36,4 +36,4 @@ public sealed record EncounterParticipant(
 );
 
 /// <param name="ElementId">Id of the Dungeon mob; it seeds the monster it becomes.</param>
-public sealed record EncounterMonster(Guid ElementId, bool IsBoss);
+public sealed record EncounterMonster(Guid ElementId, bool IsBoss, bool IsMiniBoss = false);

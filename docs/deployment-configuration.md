@@ -31,6 +31,46 @@ Paramètres communs : `RabbitMq__Enabled`, `RabbitMq__HostName`,
 `RabbitMq__Password`, `RabbitMq__ExchangeName`.
 Exchange de ce service : `combat.events`.
 
+### Confirmation des combats pour le classement
+
+Appliquer la migration `CombatCompletionProofs` et provisionner les liaisons
+durables suivantes. Activer ensuite `RabbitMq__ConsumeCombatProofs=true`,
+désactivé par défaut et indépendant de `RabbitMq__Enabled`. Les files de
+Combat sont distinctes de celles de Reward et Leaderboard.
+
+| Flux | Exchange | Clé de routage | Configuration Combat |
+| --- | --- | --- | --- |
+| Acceptation Dungeon | `dungeon.progression` | `dungeon.combat-resolved.v1` | `RabbitMq__DungeonAcceptanceQueueName=combat.dungeon-acceptance` |
+| Confirmation Reward | `rewards.progression` | `rewards.combat-confirmed.v1` | `RabbitMq__RewardConfirmationQueueName=combat.reward-confirmation` |
+| Résultat vers Leaderboard | `combat.events` | `combat.combat-completed.v1` | `RabbitMq__ExchangeName=combat.events` |
+
+`CreateCombat` fige les acteurs effectivement admis et les définitions de
+monstres. Le rôle se déduit des combattants et de la liste séparée des
+autorisations de spectateur. `StartedAt` est l’heure d’admission enregistrée
+à la création du combat. La classe est
+lue sur chaque définition. Le champ facultatif `EncounterMonster.is_mini_boss`
+permet une rencontre mixte et exclut `is_boss`. Les clients qui envoient
+uniquement des mobs ordinaires et des boss ne créent aucun mini-boss.
+La version 1 du bestiaire correspond à cette classification initiale.
+
+`ReportCombatResult` réutilise le même identifiant de commande à chaque
+tentative. Le résultat candidat reste interne. Seul un événement Dungeon
+avec l’heure de fin du combat, la rencontre et les mêmes combattants et états
+KO autorise la publication. En cas de victoire, il faut également une
+confirmation Reward portant le même identifiant d’acceptation. Les deux
+messages peuvent arriver dans n’importe quel ordre. Une défaite n’attend
+aucun tirage. Les entrées invalides ou les anciens combats sans définition
+fiable sont rejetés sans remise en file. Prévoir une file de quarantaine.
+
+La ligne `CombatProofs` contient les preuves et les octets du résultat
+dès qu’il est complet. Une ligne sans `Payload` attend une preuve. Un contenu
+avec `PublishedAt` nul attend une confirmation du broker. Les reprises
+conservent le même identifiant. Les contrats Protobuf locaux suivent les
+numéros des champs de Dungeon, Reward et Leaderboard. La sortie utilise
+`GameEventEnvelope.combat_completed` et conserve la fin effective comme
+date de référence. L’éligibilité indique uniquement victoire et absence de
+KO. Leaderboard applique la présence confirmée par Player avant attribution.
+
 ## Autres paramètres fournis par Compose
 
 - `ConnectionStrings__DefaultConnection` : uniquement la base de ce service.

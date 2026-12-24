@@ -189,6 +189,37 @@ public sealed class CreateCombatCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_MixedEncounterFreezesTheActualDefinitionAndClassOfEachMonster()
+    {
+        var subBoss = Definition("Guard", MonsterClass.SubBoss);
+        _monsterDefinitionRepository
+            .Setup(repo =>
+                repo.GetByClassAsync(MonsterClass.SubBoss, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync([subBoss]);
+        CreateCombatCommand request = Command() with
+        {
+            EncounterType = EncounterType.Boss,
+            Monsters =
+            [
+                new EncounterMonster(Guid.NewGuid(), true),
+                new EncounterMonster(Guid.NewGuid(), false, IsMiniBoss: true),
+                new EncounterMonster(Guid.NewGuid(), false),
+            ],
+        };
+        await _handler.Handle(request, TestContext.Current.CancellationToken);
+        var monsters = _added!.Fighters.Where(f => !f.IsHero).ToList();
+        monsters
+            .Select(f => f.InitialState.MonsterClass)
+            .Should()
+            .BeEquivalentTo([MonsterClass.Boss, MonsterClass.SubBoss, MonsterClass.Ordinary]);
+        monsters
+            .Single(f => f.ExternalId == request.Monsters[1].ElementId)
+            .InitialState.MonsterDefinitionId.Should()
+            .Be(subBoss.Id);
+    }
+
+    [Fact]
     public async Task Handle_EachHero_BelongsToThePlayerWhoBringsIt()
     {
         var first = new EncounterParticipant(Guid.NewGuid(), null, null, Guid.NewGuid());

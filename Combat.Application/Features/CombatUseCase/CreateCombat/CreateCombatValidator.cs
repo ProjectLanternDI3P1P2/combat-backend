@@ -49,6 +49,8 @@ public sealed class CreateCombatValidator : AbstractValidator<CreateCombatComman
             )
             .WithMessage("Each mob can join the combat once.");
         RuleForEach(command => command.Monsters)
+            .Must(monster => !monster.IsBoss || !monster.IsMiniBoss)
+            .WithMessage("A mob cannot be both a boss and a mini-boss.")
             .Must(monster => monster.ElementId != Guid.Empty)
             .WithMessage("ElementId is required.");
     }

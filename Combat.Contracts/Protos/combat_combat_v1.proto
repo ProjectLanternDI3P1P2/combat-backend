@@ -63,6 +63,8 @@ message EncounterMonster {
   // was defeated, and it seeds the choice of the monster.
   string element_id = 1;
   bool is_boss = 2;
+  // Optional per-mob rank for mixed fights. Mutually exclusive with is_boss.
+  optional bool is_mini_boss = 3;
 }
 
 message CreateCombatResponse {

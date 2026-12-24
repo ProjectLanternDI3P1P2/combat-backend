@@ -12,6 +12,8 @@ public sealed class CombatFighterRecord
     public int Order { get; set; }
     public FighterType Type { get; set; }
     public Guid ExternalId { get; set; }
+    public Guid? MonsterDefinitionId { get; set; }
+    public MonsterClass? MonsterClass { get; set; }
 
     /// <summary>Player who owns a hero; null for a monster.</summary>
     public Guid? OwnerPlayerId { get; set; }

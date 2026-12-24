@@ -7,6 +7,9 @@
 
   <ItemGroup>
     <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <Protobuf Include="Grpc/Protos/combat_rewards_confirmed_v1.proto" GrpcServices="None" />
+    <Protobuf Include="Grpc/Protos/combat_evidence_v1.proto" GrpcServices="None" />
     <Protobuf Include="Grpc/Protos/reward_combat_v1.proto" GrpcServices="Client" />
     <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="all" />
     <PackageReference Include="Bogus" Version="35.6.5" />

@@ -14,6 +14,8 @@ public class CombatDbContext(DbContextOptions<CombatDbContext> options) : DbCont
 
     public virtual DbSet<CombatInstanceRecord> CombatInstances { get; set; }
 
+    public DbSet<CombatProofRecord> CombatProofs => Set<CombatProofRecord>();
+
     public virtual DbSet<CombatFighterRecord> CombatFighters { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
