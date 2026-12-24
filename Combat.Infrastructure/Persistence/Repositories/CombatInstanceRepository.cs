@@ -140,7 +140,10 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             record.EndedAt,
             record.ResultReportedAt,
             Deserialize<FightEvent>(record.EventsJson),
-            DeserializeMap(record.ProcessedCommandsJson)
+            DeserializeMap(record.ProcessedCommandsJson),
+            record.HistoryJson is null
+                ? null
+                : JsonSerializer.Deserialize<CombatHistory>(record.HistoryJson, JsonOptions)
         );
 
         return CombatInstance.Rehydrate(
@@ -282,6 +285,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         record.TurnDurationSeconds = combat.TurnDurationSeconds;
         record.EndedAt = combat.EndedAt;
         record.ResultReportedAt = combat.ResultReportedAt;
+        record.HistoryJson = combat.History is null
+            ? null
+            : JsonSerializer.Serialize(combat.History, JsonOptions);
         record.EventsJson = JsonSerializer.Serialize(combat.Events, JsonOptions);
         record.ProcessedCommandsJson = JsonSerializer.Serialize(
             combat.ProcessedCommands.ToDictionary(

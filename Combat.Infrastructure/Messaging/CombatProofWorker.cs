@@ -18,7 +18,23 @@ public sealed class CombatProofWorker(
 {
     private readonly RabbitMqOptions settings = options.Value;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    // The detail binding may be deployed later. Its returns and retries must
+    // never interrupt the established C05 route or proof ingestion.
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var proofs = RunAsync(ProcessProofsAsync, stoppingToken);
+        if (!settings.PublishEvidence)
+            return proofs;
+        return Task.WhenAll(
+            proofs,
+            RunAsync((channel, ct) => PublishAsync(channel, true, ct), stoppingToken)
+        );
+    }
+
+    private async Task RunAsync(
+        Func<IChannel, CancellationToken, Task<bool>> process,
+        CancellationToken stoppingToken
+    )
     {
         var factory = new ConnectionFactory
         {
@@ -40,20 +56,7 @@ public sealed class CombatProofWorker(
                 );
                 while (!stoppingToken.IsCancellationRequested)
                 {
-                    bool accepted = await ReceiveAsync(
-                        channel,
-                        settings.DungeonAcceptanceQueueName,
-                        CombatProofInbox.AcceptanceRoute,
-                        stoppingToken
-                    );
-                    bool confirmed = await ReceiveAsync(
-                        channel,
-                        settings.RewardConfirmationQueueName,
-                        CombatProofInbox.ConfirmationRoute,
-                        stoppingToken
-                    );
-                    bool published = await PublishAsync(channel, stoppingToken);
-                    if (!accepted && !confirmed && !published)
+                    if (!await process(channel, stoppingToken))
                         await Task.Delay(TimeSpan.FromMilliseconds(500), stoppingToken);
                 }
             }
@@ -63,6 +66,24 @@ public sealed class CombatProofWorker(
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
+    }
+
+    private async Task<bool> ProcessProofsAsync(IChannel channel, CancellationToken token)
+    {
+        bool accepted = await ReceiveAsync(
+            channel,
+            settings.DungeonAcceptanceQueueName,
+            CombatProofInbox.AcceptanceRoute,
+            token
+        );
+        bool confirmed = await ReceiveAsync(
+            channel,
+            settings.RewardConfirmationQueueName,
+            CombatProofInbox.ConfirmationRoute,
+            token
+        );
+        bool published = await PublishAsync(channel, false, token);
+        return accepted || confirmed || published;
     }
 
     private async Task<bool> ReceiveAsync(
@@ -94,17 +115,23 @@ public sealed class CombatProofWorker(
         return true;
     }
 
-    private async Task<bool> PublishAsync(IChannel channel, CancellationToken token)
+    private async Task<bool> PublishAsync(IChannel channel, bool evidence, CancellationToken token)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CombatDbContext>();
         await using var tx = await db.Database.BeginTransactionAsync(token);
         var row = await db
             .CombatProofs.FromSqlRaw(
-                """
-                SELECT * FROM "CombatProofs" WHERE "Payload" IS NOT NULL AND "PublishedAt" IS NULL
-                ORDER BY "CombatId" FOR UPDATE SKIP LOCKED LIMIT 1
-                """
+                evidence
+                    ? """
+                    SELECT * FROM "CombatProofs" WHERE "EvidencePayload" IS NOT NULL
+                      AND "PublishedAt" IS NOT NULL AND "EvidencePublishedAt" IS NULL
+                    ORDER BY "CombatId" FOR UPDATE SKIP LOCKED LIMIT 1
+                    """
+                    : """
+                    SELECT * FROM "CombatProofs" WHERE "Payload" IS NOT NULL AND "PublishedAt" IS NULL
+                    ORDER BY "CombatId" FOR UPDATE SKIP LOCKED LIMIT 1
+                    """
             )
             .SingleOrDefaultAsync(token);
         if (row is null)
@@ -113,18 +140,21 @@ public sealed class CombatProofWorker(
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         await channel.BasicPublishAsync(
             settings.ExchangeName,
-            CombatCompletion.EventType + ".v1",
+            (evidence ? CombatEvidence.EventType : CombatCompletion.EventType) + ".v1",
             mandatory: true,
             basicProperties: new BasicProperties
             {
-                MessageId = row.MessageId!.Value.ToString("D"),
+                MessageId = (evidence ? row.EvidenceMessageId : row.MessageId)!.Value.ToString("D"),
                 Persistent = true,
                 ContentType = "application/x-protobuf",
             },
-            body: row.Payload!,
+            body: evidence ? row.EvidencePayload! : row.Payload!,
             cancellationToken: timeout.Token
         );
-        row.PublishedAt = clock.UtcNow;
+        if (evidence)
+            row.EvidencePublishedAt = clock.UtcNow;
+        else
+            row.PublishedAt = clock.UtcNow;
         await db.SaveChangesAsync(token);
         await tx.CommitAsync(token);
         return true;

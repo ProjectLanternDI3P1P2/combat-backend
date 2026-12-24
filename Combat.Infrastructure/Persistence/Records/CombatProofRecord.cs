@@ -9,5 +9,8 @@ public sealed class CombatProofRecord
     public Guid? ConfirmedAcceptanceId { get; set; }
     public Guid? MessageId { get; set; }
     public byte[]? Payload { get; set; }
+    public Guid? EvidenceMessageId { get; set; }
+    public byte[]? EvidencePayload { get; set; }
+    public DateTimeOffset? EvidencePublishedAt { get; set; }
     public DateTimeOffset? PublishedAt { get; set; }
 }

@@ -9,6 +9,7 @@ public sealed class CombatInstanceConfiguration : IEntityTypeConfiguration<Comba
     public void Configure(EntityTypeBuilder<CombatInstanceRecord> builder)
     {
         builder.ToTable("CombatInstances");
+        builder.Property(instance => instance.HistoryJson).HasColumnType("jsonb");
 
         builder.HasKey(instance => instance.CombatId);
         builder.Property(instance => instance.CombatId).HasColumnName("CombatId");

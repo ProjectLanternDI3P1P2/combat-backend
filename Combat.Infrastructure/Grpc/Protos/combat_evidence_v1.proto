@@ -43,7 +43,18 @@ message GameEventEnvelope {
   google.protobuf.Timestamp occurred_at = 7;
   optional string correlation_id = 8;
   optional string causation_id = 9;
-  CombatCompleted combat_completed = 27;
+  oneof payload {
+    CombatCompleted combat_completed = 27;
+    EvidenceBatch evidence_batch = 38;
+  }
+}
+
+message EvidenceBatch {
+  string run_id = 1;
+  string hero_id = 2;
+  string player_id = 3;
+  optional string combat_id = 4;
+  string records_json = 5;
 }
 
 enum ProducerSquad {

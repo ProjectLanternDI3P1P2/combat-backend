@@ -81,7 +81,8 @@ public sealed class CreateCombatCommandHandler(
                 request.RunId,
                 request.Floor,
                 request.RoomId,
-                request.SpectatorPlayerIds
+                request.SpectatorPlayerIds,
+                request.RoomKey
             )
         );
         combat.Start(dice, now, combatOptions.Value.TurnDurationSeconds);

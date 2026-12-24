@@ -67,7 +67,8 @@ public sealed class CombatGrpcService(IMediator mediator, ILogger logger)
                 participants,
                 monsters,
                 request.HasDungeonLevel ? request.DungeonLevel : 1,
-                [.. request.SpectatorPlayerIds.Select(id => ParseGuid(id, "spectator_player_ids"))]
+                [.. request.SpectatorPlayerIds.Select(id => ParseGuid(id, "spectator_player_ids"))],
+                request.HasRoomKey ? request.RoomKey : null
             ),
             context.CancellationToken
         );

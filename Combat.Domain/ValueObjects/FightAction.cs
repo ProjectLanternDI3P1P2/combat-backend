@@ -11,4 +11,7 @@ public sealed record FightAction(
     Guid? TargetId = null,
     string? AbilityCode = null,
     Guid? ItemId = null
-);
+)
+{
+    public DateTimeOffset? ReceivedAt { get; init; }
+}

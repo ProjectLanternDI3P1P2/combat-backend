@@ -23,7 +23,8 @@ public sealed record CreateCombatCommand(
     IReadOnlyList<EncounterParticipant> Participants,
     IReadOnlyList<EncounterMonster> Monsters,
     int DungeonLevel = 1,
-    IReadOnlyList<Guid>? SpectatorPlayerIds = null
+    IReadOnlyList<Guid>? SpectatorPlayerIds = null,
+    string? RoomKey = null
 ) : ICommand<CreateCombatResult>;
 
 /// <param name="CurrentHp">Hit points the hero still has in the run; null: full.</param>

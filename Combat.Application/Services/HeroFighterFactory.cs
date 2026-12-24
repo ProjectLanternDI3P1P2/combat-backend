@@ -57,7 +57,10 @@ public static class HeroFighterFactory
                 item.Category,
                 item.Quantity,
                 item.Effects
-            ))
+            )
+            {
+                DefinitionId = item.DefinitionId,
+            })
         )
         {
             ActiveWeapon = data.Inventory.ActiveWeapon,

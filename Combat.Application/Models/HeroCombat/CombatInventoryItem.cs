@@ -2,6 +2,7 @@ namespace Combat.Application.Models.HeroCombat;
 
 public sealed record CombatInventoryItem
 {
+    public Guid? DefinitionId { get; init; }
     public required Guid ItemId { get; init; }
     public required string Name { get; init; }
 

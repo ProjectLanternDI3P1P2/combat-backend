@@ -26,6 +26,7 @@ public sealed class SubmitCombatActionCommandHandler(
         CancellationToken cancellationToken
     )
     {
+        var receivedAt = clock.UtcNow;
         CombatInstance combat = await repository.GetByIdAsync(request.CombatId, cancellationToken)
             ?? throw new CombatNotFoundException(request.CombatId);
 
@@ -71,7 +72,10 @@ public sealed class SubmitCombatActionCommandHandler(
             request.TargetId,
             request.AbilityCode,
             request.ItemId
-        );
+        )
+        {
+            ReceivedAt = receivedAt,
+        };
 
         IReadOnlyList<FightEvent> events;
         try
@@ -85,6 +89,8 @@ public sealed class SubmitCombatActionCommandHandler(
                     combat.RunId,
                     action.ItemId!.Value,
                     action.CommandId,
+                    combat.CombatId,
+                    request.CallerPlayerId,
                     cancellationToken
                 );
             }

@@ -18,6 +18,8 @@ public class RewardsInventoryClientTests
         Guid hero = Guid.NewGuid(),
             run = Guid.NewGuid(),
             stack = Guid.NewGuid(),
+            combat = Guid.NewGuid(),
+            player = Guid.NewGuid(),
             command = Guid.NewGuid();
         var token = TestContext.Current.CancellationToken;
         var rpc = new Mock<RewardCombatService.RewardCombatServiceClient>(MockBehavior.Strict);
@@ -28,6 +30,10 @@ public class RewardsInventoryClientTests
                         && request.RunId == run.ToString()
                         && request.RunItemId == stack.ToString()
                         && request.IdempotencyKey == command.ToString()
+                        && request.UseId == command.ToString()
+                        && request.ActionId == command.ToString()
+                        && request.CombatId == combat.ToString()
+                        && request.PlayerId == player.ToString()
                     ),
                     null,
                     It.IsAny<DateTime?>(),
@@ -41,9 +47,50 @@ public class RewardsInventoryClientTests
             );
         var client = new RewardsInventoryClient(rpc.Object, new ConfigurationBuilder().Build());
 
-        int remaining = await client.ConsumeAsync(hero, run, stack, command, token);
+        int remaining = await client.ConsumeAsync(hero, run, stack, command, combat, player, token);
 
         remaining.Should().Be(4);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Consume_RejectsAReceiptForADifferentUseOrStack(bool differentUse)
+    {
+        Guid stack = Guid.NewGuid(),
+            command = Guid.NewGuid();
+        var rpc = new Mock<RewardCombatService.RewardCombatServiceClient>();
+        rpc.Setup(c =>
+                c.ConsumeCombatConsumableAsync(
+                    It.IsAny<ConsumeCombatConsumableRequest>(),
+                    null,
+                    It.IsAny<DateTime?>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                ConsumeReply(
+                    Task.FromResult(
+                        new ConsumeCombatConsumableReply
+                        {
+                            UseId = (differentUse ? Guid.NewGuid() : command).ToString(),
+                            RunItemId = (differentUse ? stack : Guid.NewGuid()).ToString(),
+                        }
+                    )
+                )
+            );
+        var client = new RewardsInventoryClient(rpc.Object, new ConfigurationBuilder().Build());
+        await Assert.ThrowsAsync<InvalidHeroCombatDataException>(() =>
+            client.ConsumeAsync(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                stack,
+                command,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                TestContext.Current.CancellationToken
+            )
+        );
     }
 
     [Theory]
@@ -70,6 +117,8 @@ public class RewardsInventoryClientTests
 
         var exception = await Record.ExceptionAsync(() =>
             client.ConsumeAsync(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
                 Guid.NewGuid(),
                 Guid.NewGuid(),
                 Guid.NewGuid(),
