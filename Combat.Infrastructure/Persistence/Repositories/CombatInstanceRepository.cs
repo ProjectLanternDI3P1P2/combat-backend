@@ -168,6 +168,8 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
             Deserialize<FighterItem>(record.ItemsJson)
         )
         {
+            MonsterDefinitionId = record.MonsterDefinitionId,
+            MonsterClass = record.MonsterClass,
             Effects = Deserialize<FighterEffect>(record.EffectsJson),
             ActiveWeapon = record.ActiveWeaponJson is null
                 ? null
@@ -229,6 +231,8 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 Type = fighter.Type,
                 ExternalId = fighter.ExternalId,
                 OwnerPlayerId = fighter.OwnerPlayerId,
+                MonsterDefinitionId = fighter.InitialState.MonsterDefinitionId,
+                MonsterClass = fighter.InitialState.MonsterClass,
                 Name = fighter.Name,
                 Level = fighter.Level,
                 IsFromMockedData = fighter.IsFromMockedData,
