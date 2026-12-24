@@ -1,5 +1,15 @@
 # Changelog
 
+## [7.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v6.0.0...contracts-v7.0.0) (2026-12-24)
+
+
+### Added
+
+* **combat:** persist and publish ordered actions, effects and closure evidence ([4e816e3](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/4e816e3044fab95d1377471fe80f7b2e75302937))
+* **combat:** publier les résultats confirmés par Dungeon et Reward ([5f1aaa6](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5f1aaa65e42d104e75a8e6096ebf8aeabadb496c))
+* **combat:** publish frozen fight results after matching Dungeon and Reward proofs ([fc5a207](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/fc5a207159ea166eb511031a7ce453dcb975d8e3))
+* **combat:** tracer les actions, les tours et les effets par cible du lot C ([19bba71](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/19bba7119ea279449a5fb1cfa4e717fc3c011ada))
+
 ## [6.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v5.0.0...contracts-v6.0.0) (2026-12-21)
 
 
