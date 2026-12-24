@@ -76,6 +76,7 @@ public sealed class CombatInstance
     }
 
     public Guid CombatId { get; }
+    public CombatHistory? History { get; private init; }
 
     /// <summary>Game session the combat belongs to. One combat belongs to exactly one session.</summary>
     public Guid SessionId { get; }
@@ -200,6 +201,7 @@ public sealed class CombatInstance
             context ?? CombatContext.None
         )
         {
+            History = new CombatHistory { RoomKey = context?.RoomKey },
             Status = CombatStatus.Active,
             StartedAt = startedAt,
         };
@@ -236,6 +238,7 @@ public sealed class CombatInstance
             progress.Context
         )
         {
+            History = progress.History,
             Status = status,
             StartedAt = startedAt,
             Result = progress.Result,
@@ -305,6 +308,13 @@ public sealed class CombatInstance
         while (!IsOver && TurnDeadline is { } deadline && deadline <= now)
         {
             Fighter actor = Find(ActiveFighterId!.Value)!;
+            History?.Act(
+                new FightAction(Guid.NewGuid(), actor.FighterId, FightActionType.Pass),
+                actor,
+                Turn,
+                deadline,
+                automatic: true
+            );
             Record(produced, FightEventType.TurnTimedOut, actor, null);
             actor.RecordTimeout();
             AdvanceTurn(produced, dice, deadline);
@@ -343,44 +353,18 @@ public sealed class CombatInstance
         if (action.Type == FightActionType.Item)
         {
             var item = actor.FindItem(action.ItemId!.Value)!;
-            var target = actor;
             actor.ConsumeItem(
                 item.ItemId,
                 remainingQuantity ?? throw Refuse("Rewards must confirm consumption.")
             );
-            Record(produced, FightEventType.ItemUsed, actor, target, label: item.Name);
+            History?.Act(action, actor, Turn, now);
+            Record(produced, FightEventType.ItemUsed, actor, actor, label: item.Name);
             foreach (ItemEffect effect in item.Effects)
-            {
-                switch (effect.Kind)
-                {
-                    case ItemEffectKind.RestoreHp:
-                        Record(
-                            produced,
-                            FightEventType.Healed,
-                            actor,
-                            target,
-                            target.Heal(effect.Amount(target.MaxHp)),
-                            item.Name
-                        );
-                        break;
-                    case ItemEffectKind.RestoreMana:
-                        Record(
-                            produced,
-                            FightEventType.ManaRestored,
-                            actor,
-                            target,
-                            target.RestoreMana(effect.Amount(target.MaxMana)),
-                            item.Name
-                        );
-                        break;
-                    default:
-                        target.AddItemEffect(item.Name, effect);
-                        break;
-                }
-            }
+                ApplyItemEffect(actor, item, effect, produced);
         }
         else
         {
+            History?.Act(action, actor, Turn, now);
             Resolve(actor, action, produced, dice);
         }
         if (!IsOver)
@@ -411,13 +395,25 @@ public sealed class CombatInstance
     }
 
     /// <summary>attack x power x 50 / (50 + defense), +/- 15%, at least 1.</summary>
-    public static int CalculateDamage(int attack, int defense, int powerPercent, IDice dice)
+    public static int CalculateDamage(int attack, int defense, int powerPercent, IDice dice) =>
+        RollDamage(attack, defense, powerPercent, dice).Damage;
+
+    private static (int Damage, int Raw) RollDamage(
+        int attack,
+        int defense,
+        int powerPercent,
+        IDice dice
+    )
     {
         ArgumentNullException.ThrowIfNull(dice);
         double raw =
             attack * (powerPercent / 100.0) * DefenseScale / (DefenseScale + Math.Max(0, defense));
         double variance = dice.Between(85, 115) / 100.0;
-        return Math.Max(1, (int)Math.Round(raw * variance));
+        // Observe the same variance on both sides of mitigation without rolling again.
+        return (
+            Math.Max(1, (int)Math.Round(raw * variance)),
+            Math.Max(1, (int)Math.Round(attack * (powerPercent / 100.0) * variance))
+        );
     }
 
     /// <summary>Chance, in percent, that the active hero's blow misses this monster.</summary>
@@ -558,6 +554,84 @@ public sealed class CombatInstance
         }
     }
 
+    private void ApplyItemEffect(
+        Fighter actor,
+        FighterItem item,
+        ItemEffect effect,
+        List<FightEvent> produced
+    )
+    {
+        var before = EffectState.Of(actor);
+        switch (effect.Kind)
+        {
+            case ItemEffectKind.RestoreHp:
+                Heal(actor, actor, effect.Amount(actor.MaxHp), item.Name, produced);
+                break;
+            case ItemEffectKind.RestoreMana:
+                int potential = effect.Amount(actor.MaxMana);
+                int mana = actor.RestoreMana(potential);
+                History?.Observe(
+                    actor,
+                    before,
+                    new EffectOutcome("mana", "restore_mana", mana) { RawAmount = potential },
+                    Turn
+                );
+                Record(produced, FightEventType.ManaRestored, actor, actor, mana, item.Name);
+                break;
+            default:
+                var outcome = effect.Kind switch
+                {
+                    ItemEffectKind.BuffAttack => new EffectOutcome(
+                        "buff",
+                        "buff_attack",
+                        effect.Amount(actor.Stats.Attack)
+                    ),
+                    ItemEffectKind.BuffDefense => new EffectOutcome(
+                        "buff",
+                        "buff_defense",
+                        effect.Amount(actor.Stats.Defense)
+                    ),
+                    _ => new EffectOutcome("regeneration", "regen_hp"),
+                };
+                int? source = History?.Observe(actor, before, outcome, Turn);
+                actor.AddItemEffect(item.Name, effect, source);
+                break;
+        }
+    }
+
+    private void Heal(
+        Fighter actor,
+        Fighter target,
+        int potential,
+        string label,
+        List<FightEvent> produced,
+        int? sourceEffectSeq = null
+    )
+    {
+        var before = EffectState.Of(target);
+        int healed = target.Heal(potential);
+        History?.Observe(
+            target,
+            before,
+            new EffectOutcome("heal", sourceEffectSeq.HasValue ? "regen_hp" : "restore_hp", healed)
+            {
+                HealPotential = potential,
+                RawAmount = potential,
+            },
+            Turn,
+            sourceEffectSeq
+        );
+        Record(produced, FightEventType.Healed, actor, target, healed, label);
+    }
+
+    private void Defend(Fighter actor, List<FightEvent> produced, string? label = null)
+    {
+        var before = EffectState.Of(actor);
+        actor.StartDefending();
+        History?.Observe(actor, before, new EffectOutcome("defend", "guard"), Turn);
+        Record(produced, FightEventType.Defended, actor, actor, label: label);
+    }
+
     private void Resolve(Fighter actor, FightAction action, List<FightEvent> produced, IDice dice)
     {
         switch (action.Type)
@@ -573,8 +647,7 @@ public sealed class CombatInstance
                 break;
 
             case FightActionType.Defend:
-                actor.StartDefending();
-                Record(produced, FightEventType.Defended, actor, actor);
+                Defend(actor, produced);
                 break;
 
             case FightActionType.Pass:
@@ -638,8 +711,7 @@ public sealed class CombatInstance
                     ability.ManaCost,
                     ability.Name
                 );
-                int healed = ally.Heal(ally.MaxHp * ability.Power / 100);
-                Record(produced, FightEventType.Healed, actor, ally, healed, ability.Name);
+                Heal(actor, ally, ally.MaxHp * ability.Power / 100, ability.Name, produced);
                 break;
 
             case AbilityTarget.Self:
@@ -651,8 +723,7 @@ public sealed class CombatInstance
                     ability.ManaCost,
                     ability.Name
                 );
-                actor.StartDefending();
-                Record(produced, FightEventType.Defended, actor, actor, label: ability.Name);
+                Defend(actor, produced, ability.Name);
                 break;
         }
     }
@@ -665,13 +736,20 @@ public sealed class CombatInstance
         IDice dice
     )
     {
+        var before = EffectState.Of(target);
         if (dice.Chance(MissChance(attacker, target)))
         {
+            History?.Observe(
+                target,
+                before,
+                new EffectOutcome("damage", "strike") { Dodged = true },
+                Turn
+            );
             Record(produced, FightEventType.Missed, attacker, target);
             return;
         }
 
-        int damage = CalculateDamage(
+        var (damage, raw) = RollDamage(
             attacker.EffectiveStat(ItemEffectKind.BuffAttack, attacker.Stats.Attack),
             target.EffectiveStat(ItemEffectKind.BuffDefense, target.Stats.Defense),
             powerPercent,
@@ -681,7 +759,9 @@ public sealed class CombatInstance
         if (isCritical)
         {
             damage = damage * CriticalDamagePercent / 100;
+            raw = raw * CriticalDamagePercent / 100;
         }
+        int beforeGuard = damage;
 
         if (target.IsDefending)
         {
@@ -689,6 +769,18 @@ public sealed class CombatInstance
         }
 
         int lost = target.TakeDamage(damage);
+        History?.Observe(
+            target,
+            before,
+            new EffectOutcome("damage", "strike", lost)
+            {
+                Critical = isCritical,
+                RawAmount = raw,
+                BeforeGuard = beforeGuard,
+                AfterDefense = damage,
+            },
+            Turn
+        );
         Record(produced, FightEventType.Damaged, attacker, target, lost, critical: isCritical);
         if (target.IsKnockedOut)
         {
@@ -704,6 +796,8 @@ public sealed class CombatInstance
         {
             Fighter next = NextInOrder();
             Turn++;
+            if (History is not null)
+                History.TurnStartedAt = now;
             ActiveFighterId = next.FighterId;
             next.StopDefending();
             Record(produced, FightEventType.TurnStarted, next, null);
@@ -714,13 +808,13 @@ public sealed class CombatInstance
                 {
                     if (effect.ItemEffect is { Kind: ItemEffectKind.RegenHp } regeneration)
                     {
-                        Record(
+                        Heal(
+                            next,
+                            next,
+                            regeneration.Amount(next.MaxHp),
+                            effect.Name,
                             produced,
-                            FightEventType.Healed,
-                            next,
-                            next,
-                            next.Heal(regeneration.Amount(next.MaxHp)),
-                            effect.Name
+                            effect.SourceEffectSeq ?? 0
                         );
                     }
                 }
@@ -786,6 +880,18 @@ public sealed class CombatInstance
     private void PlayMonster(Fighter monster, List<FightEvent> produced, IDice dice)
     {
         Fighter target = ChooseTarget(dice);
+        History?.Act(
+            new FightAction(
+                Guid.NewGuid(),
+                monster.FighterId,
+                FightActionType.Attack,
+                target.FighterId
+            ),
+            monster,
+            Turn,
+            History.TurnStartedAt,
+            automatic: true
+        );
         Record(produced, FightEventType.Attacked, monster, target);
         Strike(monster, target, 100, produced, dice);
     }
@@ -891,7 +997,8 @@ public sealed record CombatContext(
     Guid RunId,
     int Floor,
     int RoomId,
-    IReadOnlyList<Guid>? SpectatorPlayerIds = null
+    IReadOnlyList<Guid>? SpectatorPlayerIds = null,
+    string? RoomKey = null
 )
 {
     public static CombatContext None { get; } = new(Guid.Empty, 1, 0);
@@ -914,7 +1021,8 @@ public sealed record CombatProgress(
     DateTimeOffset? EndedAt,
     DateTimeOffset? ResultReportedAt,
     IReadOnlyList<FightEvent> Events,
-    IReadOnlyDictionary<Guid, ProcessedCommand> ProcessedCommands
+    IReadOnlyDictionary<Guid, ProcessedCommand> ProcessedCommands,
+    CombatHistory? History = null
 )
 {
     public static CombatProgress Empty { get; } =

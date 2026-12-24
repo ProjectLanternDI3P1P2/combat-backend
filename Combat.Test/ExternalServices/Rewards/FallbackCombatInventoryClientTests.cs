@@ -26,6 +26,25 @@ public class FallbackCombatInventoryClientTests
         );
 
     [Fact]
+    public async Task Consume_PreservesTheRealCommandAndOwnerEvenWithFallbackEnabled()
+    {
+        Guid hero = Guid.NewGuid(),
+            item = Guid.NewGuid(),
+            command = Guid.NewGuid(),
+            combat = Guid.NewGuid(),
+            player = Guid.NewGuid();
+        var token = TestContext.Current.CancellationToken;
+        _realClientMock
+            .Setup(client =>
+                client.ConsumeAsync(hero, _runId, item, command, combat, player, token)
+            )
+            .ReturnsAsync(2);
+        (await CreateClient().ConsumeAsync(hero, _runId, item, command, combat, player, token))
+            .Should()
+            .Be(2);
+    }
+
+    [Fact]
     public async Task GetCombatInventorySnapshotAsync_RealServiceUnavailable_ReturnsMockedData()
     {
         // Arrange

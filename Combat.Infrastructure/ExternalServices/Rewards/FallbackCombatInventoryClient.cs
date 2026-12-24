@@ -19,8 +19,19 @@ public sealed class FallbackCombatInventoryClient(
         Guid runId,
         Guid itemId,
         Guid commandId,
+        Guid combatId,
+        Guid playerId,
         CancellationToken cancellationToken
-    ) => realClient.ConsumeAsync(heroId, runId, itemId, commandId, cancellationToken);
+    ) =>
+        realClient.ConsumeAsync(
+            heroId,
+            runId,
+            itemId,
+            commandId,
+            combatId,
+            playerId,
+            cancellationToken
+        );
 
     public async Task<CombatInventorySnapshot> GetCombatInventorySnapshotAsync(
         Guid heroId,

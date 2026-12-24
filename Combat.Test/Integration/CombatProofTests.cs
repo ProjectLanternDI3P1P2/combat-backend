@@ -19,7 +19,7 @@ using Result = Combat.Domain.Enums.CombatResult;
 
 namespace Combat.Test.Integration;
 
-public sealed class CombatProofTests : IAsyncLifetime
+public sealed partial class CombatProofTests : IAsyncLifetime
 {
     private TestDatabase database = null!;
     private readonly CancellationToken token = TestContext.Current.CancellationToken;
@@ -46,6 +46,8 @@ public sealed class CombatProofTests : IAsyncLifetime
         (await ProofAsync()).Payload.Should().BeNull();
         (await StoreAsync(rewardFirst ? accepted : reward)).Should().BeTrue();
         var proof = await ProofAsync();
+        // Pre-upgrade combats retain C05 without claiming any detail coverage.
+        proof.EvidencePayload.Should().BeNull();
         var envelope = GameEventEnvelope.Parser.ParseFrom(proof.Payload);
         envelope.MessageId.Should().Be(proof.MessageId.ToString());
         envelope.EventType.Should().Be("combat.combat-completed");
@@ -250,7 +252,7 @@ public sealed class CombatProofTests : IAsyncLifetime
             Assert.Skip("Set COMBAT_TEST_RABBITMQ_CONNECTION for broker verification.");
             return;
         }
-        var (_, accepted, reward) = await SeedAsync();
+        var (_, accepted, reward) = await PlayAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         var ct = timeout.Token;
         var factory = new ConnectionFactory { Uri = new Uri(address) };
@@ -272,10 +274,18 @@ public sealed class CombatProofTests : IAsyncLifetime
             VirtualHost = factory.VirtualHost,
             ExchangeName = exchange,
             ConsumeCombatProofs = true,
+            PublishEvidence = true,
             DungeonAcceptanceQueueName = $"dungeon-{Guid.NewGuid():N}",
             RewardConfirmationQueueName = $"reward-{Guid.NewGuid():N}",
         };
         var outgoing = await channel.QueueDeclareAsync(cancellationToken: ct);
+        var details = await channel.QueueDeclareAsync(cancellationToken: ct);
+        await channel.QueueBindAsync(
+            details.QueueName,
+            exchange,
+            CombatEvidence.EventType + ".v1",
+            cancellationToken: ct
+        );
         var log = new Mock<ILogger<CombatProofWorker>>();
         await using var services = new ServiceCollection()
             .AddDbContext<CombatDbContext>(o => o.UseNpgsql(database.ConnectionString))
@@ -327,8 +337,17 @@ public sealed class CombatProofTests : IAsyncLifetime
             delivered.BasicProperties.MessageId.Should().Be(pending.MessageId.ToString());
             delivered.BasicProperties.Persistent.Should().BeTrue();
             delivered.Body.ToArray().Should().Equal(pending.Payload);
-            while ((await ProofAsync()).PublishedAt is null)
+            while (
+                (delivered = await channel.BasicGetAsync(details.QueueName, autoAck: true, ct))
+                    is null
+            )
                 await Task.Delay(50, ct);
+            delivered.BasicProperties.MessageId.Should().Be(pending.EvidenceMessageId.ToString());
+            delivered.BasicProperties.Persistent.Should().BeTrue();
+            delivered.Body.ToArray().Should().Equal(pending.EvidencePayload);
+            while ((await ProofAsync()).EvidencePublishedAt is null)
+                await Task.Delay(50, ct);
+            (await ProofAsync()).PublishedAt.Should().NotBeNull();
         }
         finally
         {

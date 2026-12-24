@@ -97,6 +97,8 @@ public sealed class SubmitCombatActionCommandHandlerTests
                     _combat.RunId,
                     _command.ItemId!.Value,
                     _command.CommandId,
+                    _combat.CombatId,
+                    _owner,
                     _token
                 )
             )
@@ -115,6 +117,8 @@ public sealed class SubmitCombatActionCommandHandlerTests
                     _combat.RunId,
                     _command.ItemId!.Value,
                     _command.CommandId,
+                    _combat.CombatId,
+                    _owner,
                     _token
                 ),
             Times.Once
@@ -146,6 +150,8 @@ public sealed class SubmitCombatActionCommandHandlerTests
                     _combat.RunId,
                     _command.ItemId!.Value,
                     _command.CommandId,
+                    _combat.CombatId,
+                    _owner,
                     _token
                 )
             )
@@ -201,6 +207,8 @@ public sealed class SubmitCombatActionCommandHandlerTests
                     _combat.RunId,
                     _command.ItemId!.Value,
                     _command.CommandId,
+                    _combat.CombatId,
+                    _owner,
                     _token
                 )
             )

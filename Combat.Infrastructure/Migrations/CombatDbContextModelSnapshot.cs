@@ -383,6 +383,9 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("CombatFloor");
 
+                    b.Property<string>("HistoryJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("ProcessedCommandsJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -486,6 +489,15 @@ namespace Combat.Infrastructure.Migrations
                     b.Property<Guid?>("DungeonAcceptanceId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("EvidenceMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("EvidencePayload")
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("EvidencePublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("MessageId")
                         .HasColumnType("uuid");
 
@@ -506,11 +518,17 @@ namespace Combat.Infrastructure.Migrations
                     b.HasIndex("DungeonAcceptanceId")
                         .IsUnique();
 
+                    b.HasIndex("EvidenceMessageId")
+                        .IsUnique();
+
                     b.HasIndex("MessageId")
                         .IsUnique();
 
                     b.HasIndex("RewardsConfirmationId")
                         .IsUnique();
+
+                    b.HasIndex("EvidencePublishedAt", "CombatId")
+                        .HasFilter("\"EvidencePayload\" IS NOT NULL AND \"EvidencePublishedAt\" IS NULL");
 
                     b.ToTable("CombatProofs", (string)null);
                 });

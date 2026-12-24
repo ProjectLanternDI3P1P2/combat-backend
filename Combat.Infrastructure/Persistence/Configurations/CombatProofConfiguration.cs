@@ -16,6 +16,10 @@ public sealed class CombatProofConfiguration : IEntityTypeConfiguration<CombatPr
             .WithOne()
             .HasForeignKey<CombatProofRecord>(x => x.CombatId);
         builder.HasIndex(x => x.MessageId).IsUnique();
+        builder.HasIndex(x => x.EvidenceMessageId).IsUnique();
+        builder
+            .HasIndex(x => new { x.EvidencePublishedAt, x.CombatId })
+            .HasFilter("\"EvidencePayload\" IS NOT NULL AND \"EvidencePublishedAt\" IS NULL");
         builder.HasIndex(x => x.DungeonAcceptanceId).IsUnique();
         builder.HasIndex(x => x.RewardsConfirmationId).IsUnique();
         builder

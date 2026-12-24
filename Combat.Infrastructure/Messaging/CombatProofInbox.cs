@@ -66,6 +66,11 @@ public sealed class CombatProofInbox(CombatDbContext db)
             var envelope = CombatCompletion.Create(combat, row);
             row.MessageId = Guid.Parse(envelope.MessageId);
             row.Payload = envelope.ToByteArray();
+            if (CombatEvidence.Create(combat, envelope) is { } batch)
+            {
+                row.EvidenceMessageId = Guid.Parse(batch.MessageId);
+                row.EvidencePayload = batch.ToByteArray();
+            }
         }
         try
         {

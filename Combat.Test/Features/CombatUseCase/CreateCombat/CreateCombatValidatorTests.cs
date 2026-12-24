@@ -20,6 +20,19 @@ public sealed class CreateCombatValidatorTests
     }
 
     [Theory]
+    [InlineData(0, "f2/corridor", true)]
+    [InlineData(0, "f2/r0", true)]
+    [InlineData(7, "f2/r7", true)]
+    [InlineData(7, "f2/corridor", false)]
+    [InlineData(7, "f1/r7", false)]
+    [InlineData(7, "f2/r6", false)]
+    public void Validate_ChecksDungeonRoomKey(int room, string key, bool valid)
+    {
+        var request = Valid() with { Floor = 2, RoomId = room, RoomKey = key };
+        _validator.Validate(request).IsValid.Should().Be(valid);
+    }
+
+    [Theory]
     [InlineData("SessionId")]
     [InlineData("EncounterId")]
     [InlineData("CommandId")]

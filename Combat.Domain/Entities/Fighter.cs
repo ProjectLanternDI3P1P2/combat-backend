@@ -295,14 +295,20 @@ public sealed class Fighter
             item.Category,
             remainingQuantity ?? item.Quantity - 1,
             item.Effects
-        );
+        )
+        {
+            DefinitionId = item.DefinitionId,
+        };
     }
 
-    public void AddItemEffect(string name, ItemEffect effect)
+    public void AddItemEffect(string name, ItemEffect effect, int? sourceEffectSeq = null)
     {
         int turns = effect.Kind == ItemEffectKind.RegenHp ? effect.Turns : effect.Turns + 1;
         _effects.Add(
             new FighterEffect(Guid.NewGuid(), name, FighterEffectKind.Buff, turns, effect)
+            {
+                SourceEffectSeq = sourceEffectSeq,
+            }
         );
     }
 

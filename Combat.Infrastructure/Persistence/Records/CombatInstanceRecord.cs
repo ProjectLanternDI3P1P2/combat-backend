@@ -27,6 +27,7 @@ public sealed class CombatInstanceRecord
     public int TurnDurationSeconds { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
     public DateTimeOffset? ResultReportedAt { get; set; }
+    public string? HistoryJson { get; set; }
     public string EventsJson { get; set; } = "[]";
     public string ProcessedCommandsJson { get; set; } = "{}";
 

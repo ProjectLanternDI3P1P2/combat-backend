@@ -71,6 +71,26 @@ numéros des champs de Dungeon, Reward et Leaderboard. La sortie utilise
 date de référence. L’éligibilité indique uniquement victoire et absence de
 KO. Leaderboard applique la présence confirmée par Player avant attribution.
 
+### Actions et effets détaillés
+
+Appliquer la migration `CombatResolutionHistory`. Dès la création, le serveur
+enregistre les actions et les effets dans `CombatInstances.HistoryJson`, dans
+la même transaction que l’état de jeu. Un combat commencé avant cette migration
+garde un historique inconnu. Sa publication C05 reste possible sans fabriquer
+de données détaillées.
+
+Provisionner la liaison durable de Leaderboard sur `combat.events` avec la clé
+`combat.evidence-batch.v1`, conserver `RabbitMq__ConsumeCombatProofs=true` et
+activer `RabbitMq__PublishEvidence=true`. La publication des détails est
+désactivée par défaut. Le worker attend la confirmation du broker pour C05
+avant d’envoyer le lot détaillé. Il utilise un canal indépendant, avec
+publication obligatoire et confirmation RabbitMQ. Une ligne `CombatProofs`
+dont `EvidencePayload` est renseigné et `EvidencePublishedAt` nul reste à
+livrer. Une reprise conserve `EvidenceMessageId` et les mêmes octets.
+
+Le format, les séquences et les limites sont décrits dans
+[le contrat des preuves de combat](combat-evidence.md).
+
 ## Autres paramètres fournis par Compose
 
 - `ConnectionStrings__DefaultConnection` : uniquement la base de ce service.

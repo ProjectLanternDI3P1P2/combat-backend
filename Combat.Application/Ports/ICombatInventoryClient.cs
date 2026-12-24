@@ -10,6 +10,8 @@ public interface ICombatInventoryClient
         Guid runId,
         Guid itemId,
         Guid commandId,
+        Guid combatId,
+        Guid playerId,
         CancellationToken cancellationToken
     ) => throw new Exceptions.ExternalServiceUnavailableException("Rewards");
 
