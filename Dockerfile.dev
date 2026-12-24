@@ -9,11 +9,11 @@ COPY --from=reward-contracts Reward.Contracts Reward/Reward.Contracts
 RUN dotnet pack Player/Player.Contracts/Player.Contracts.csproj \
       --configuration Release --output /local-packages \
  && dotnet pack Dungeon/Dungeon.Contracts/Dungeon.Contracts.csproj \
-      -p:PackageVersion=12.1.0-e.1 --configuration Release --output /local-packages \
+      -p:PackageVersion=13.1.0-e.1 --configuration Release --output /local-packages \
  && dotnet pack Leaderboard/Leaderboard.Contracts/Leaderboard.Contracts.csproj \
-      -p:PackageVersion=4.1.0-e.1 --configuration Release --output /local-packages \
+      -p:PackageVersion=5.1.0-e.1 --configuration Release --output /local-packages \
  && dotnet pack Reward/Reward.Contracts/Reward.Contracts.csproj \
-      -p:PackageVersion=11.1.0-e.2 --configuration Release --output /local-packages
+      -p:PackageVersion=12.1.0-e.1 --configuration Release --output /local-packages
 
 FROM --platform=${DOTNET_SDK_PLATFORM} mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
