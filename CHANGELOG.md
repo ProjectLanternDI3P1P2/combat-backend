@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.11.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.10.1...v1.11.0) (2026-12-24)
+
+
+### Added
+
+* **combat:** persist and publish ordered actions, effects and closure evidence ([4e816e3](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/4e816e3044fab95d1377471fe80f7b2e75302937))
+* **combat:** publier les résultats confirmés par Dungeon et Reward ([5f1aaa6](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/5f1aaa65e42d104e75a8e6096ebf8aeabadb496c))
+* **combat:** publier les versions du bestiaire accessible ([8392b9d](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/8392b9dc6384318977a6a8d563826c2ea1e3f867))
+* **combat:** publish frozen fight results after matching Dungeon and Reward proofs ([fc5a207](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/fc5a207159ea166eb511031a7ce453dcb975d8e3))
+* **combat:** publish versioned bestiary snapshots with confirmed delivery ([a4932c8](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/a4932c85572f19be4fe387f33db6ef4eb74ed6f2))
+* **combat:** tracer les actions, les tours et les effets par cible du lot C ([19bba71](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/19bba7119ea279449a5fb1cfa4e717fc3c011ada))
+
+
+### Fixed
+
+* clear the open SonarCloud issues ([884a031](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/884a031b084221b37984f1206100be51a759f34a))
+* **logging:** keep the concurrency exception when an expired turn is skipped ([cd697c8](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/cd697c890f2adc4e976ac17658942a1b5ec82712))
+
 ## [1.10.1](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.10.0...v1.10.1) (2026-12-21)
 
 
