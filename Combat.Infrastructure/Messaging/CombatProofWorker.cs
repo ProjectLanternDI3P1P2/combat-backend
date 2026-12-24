@@ -23,6 +23,11 @@ public sealed class CombatProofWorker(
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var proofs = RunAsync(ProcessProofsAsync, stoppingToken);
+        if (settings.PublishBestiary)
+            proofs = Task.WhenAll(
+                proofs,
+                RunAsync(PublishBestiaryAsync, stoppingToken, TimeSpan.FromSeconds(15))
+            );
         if (!settings.PublishEvidence)
             return proofs;
         return Task.WhenAll(
@@ -33,7 +38,8 @@ public sealed class CombatProofWorker(
 
     private async Task RunAsync(
         Func<IChannel, CancellationToken, Task<bool>> process,
-        CancellationToken stoppingToken
+        CancellationToken stoppingToken,
+        TimeSpan? idleDelay = null
     )
     {
         var factory = new ConnectionFactory
@@ -57,7 +63,10 @@ public sealed class CombatProofWorker(
                 while (!stoppingToken.IsCancellationRequested)
                 {
                     if (!await process(channel, stoppingToken))
-                        await Task.Delay(TimeSpan.FromMilliseconds(500), stoppingToken);
+                        await Task.Delay(
+                            idleDelay ?? TimeSpan.FromMilliseconds(500),
+                            stoppingToken
+                        );
                 }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
@@ -66,6 +75,19 @@ public sealed class CombatProofWorker(
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
+    }
+
+    private async Task<bool> PublishBestiaryAsync(IChannel channel, CancellationToken token)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CombatDbContext>();
+        return await Bestiary.PublishNextAsync(
+            db,
+            channel,
+            settings.ExchangeName,
+            clock.UtcNow,
+            token
+        );
     }
 
     private async Task<bool> ProcessProofsAsync(IChannel channel, CancellationToken token)

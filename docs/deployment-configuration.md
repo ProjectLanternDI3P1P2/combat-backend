@@ -121,3 +121,7 @@ Ne pas mettre de jeton dans un ARG, une image ou un fichier versionné.
 ```sh
 docker build --secret id=github_packages_credentials,env=GITHUB_PACKAGES_CREDENTIALS .
 ```
+
+### Bestiaire versionné
+
+Appliquer `PublishBestiary`, mettre à jour le lecteur Leaderboard et vérifier la liaison de `combat.events` vers la collecte avant d’activer `RabbitMq__PublishBestiary=true` avec `RabbitMq__ConsumeCombatProofs=true`. Le nouveau flux utilise un canal indépendant. Pour le suspendre, désactiver uniquement `PublishBestiary`. Les versions en attente restent dans `combat_bestiary` avec `published_at IS NULL`. Garder cette table pour préserver les versions historiques.

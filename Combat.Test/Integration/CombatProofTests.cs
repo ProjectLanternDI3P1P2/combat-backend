@@ -275,6 +275,7 @@ public sealed partial class CombatProofTests : IAsyncLifetime
             ExchangeName = exchange,
             ConsumeCombatProofs = true,
             PublishEvidence = true,
+            PublishBestiary = true,
             DungeonAcceptanceQueueName = $"dungeon-{Guid.NewGuid():N}",
             RewardConfirmationQueueName = $"reward-{Guid.NewGuid():N}",
         };
