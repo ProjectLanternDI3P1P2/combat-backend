@@ -19,6 +19,7 @@ public sealed record FighterItem
         Effects = effects ?? [];
     }
 
+    public Guid? DefinitionId { get; init; }
     public Guid ItemId { get; }
     public string Name { get; }
     public string Category { get; }

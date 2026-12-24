@@ -42,6 +42,8 @@ public static class MonsterFighterFactory
             items: []
         )
         {
+            MonsterDefinitionId = definition.Id,
+            MonsterClass = definition.Class,
             CriticalChance = definition.CriticalChance,
         };
 

@@ -20,6 +20,8 @@ public sealed class RewardsInventoryClient(
         Guid runId,
         Guid itemId,
         Guid commandId,
+        Guid combatId,
+        Guid playerId,
         CancellationToken cancellationToken
     )
     {
@@ -32,12 +34,25 @@ public sealed class RewardsInventoryClient(
                     RunId = runId.ToString(),
                     RunItemId = itemId.ToString(),
                     IdempotencyKey = commandId.ToString(),
+                    CombatId = combatId.ToString(),
+                    UseId = commandId.ToString(),
+                    ActionId = commandId.ToString(),
+                    PlayerId = playerId.ToString(),
                 },
                 deadline: DateTime.UtcNow.AddSeconds(
                     configuration.GetValue("Grpc:Rewards:TimeoutSeconds", 5)
                 ),
                 cancellationToken: cancellationToken
             );
+            // Older Reward versions only echoed the stack and quantity.
+            if (
+                (reply.UseId.Length > 0 && reply.UseId != commandId.ToString())
+                || (reply.RunItemId.Length > 0 && reply.RunItemId != itemId.ToString())
+            )
+                throw new InvalidHeroCombatDataException(
+                    heroId,
+                    ["Reward confirmed a different combat item use."]
+                );
             return reply.RemainingQuantity;
         }
         catch (RpcException exception)
@@ -113,6 +128,10 @@ public sealed class RewardsInventoryClient(
                 .. snapshot.Consumables.Select(item => new CombatInventoryItem
                 {
                     ItemId = Guid.Parse(item.RunItemId),
+                    DefinitionId =
+                        Guid.TryParse(item.ItemId, out var definition) && definition != Guid.Empty
+                            ? definition
+                            : null,
                     Name = item.Name,
                     Category = item.Category,
                     Quantity = item.Quantity,

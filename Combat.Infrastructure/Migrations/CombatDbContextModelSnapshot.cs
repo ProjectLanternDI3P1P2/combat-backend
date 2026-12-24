@@ -292,6 +292,12 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("CombatFighterMaxMana");
 
+                    b.Property<int?>("MonsterClass")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("MonsterDefinitionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -376,6 +382,9 @@ namespace Combat.Infrastructure.Migrations
                     b.Property<int>("Floor")
                         .HasColumnType("integer")
                         .HasColumnName("CombatFloor");
+
+                    b.Property<string>("HistoryJson")
+                        .HasColumnType("jsonb");
 
                     b.Property<string>("ProcessedCommandsJson")
                         .IsRequired()
@@ -469,6 +478,61 @@ namespace Combat.Infrastructure.Migrations
                     b.ToTable("CombatInstances", (string)null);
                 });
 
+            modelBuilder.Entity("Combat.Infrastructure.Persistence.Records.CombatProofRecord", b =>
+                {
+                    b.Property<Guid>("CombatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ConfirmedAcceptanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DungeonAcceptanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EvidenceMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("EvidencePayload")
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("EvidencePublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Payload")
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RewardsConfirmationId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CombatId");
+
+                    b.HasIndex("CombatId")
+                        .HasFilter("\"Payload\" IS NOT NULL AND \"PublishedAt\" IS NULL");
+
+                    b.HasIndex("DungeonAcceptanceId")
+                        .IsUnique();
+
+                    b.HasIndex("EvidenceMessageId")
+                        .IsUnique();
+
+                    b.HasIndex("MessageId")
+                        .IsUnique();
+
+                    b.HasIndex("RewardsConfirmationId")
+                        .IsUnique();
+
+                    b.HasIndex("EvidencePublishedAt", "CombatId")
+                        .HasFilter("\"EvidencePayload\" IS NOT NULL AND \"EvidencePublishedAt\" IS NULL");
+
+                    b.ToTable("CombatProofs", (string)null);
+                });
+
             modelBuilder.Entity("Combat.Domain.Entities.Monster", b =>
                 {
                     b.HasOne("Combat.Domain.Entities.MonsterDefinition", "MonsterDefinition")
@@ -485,6 +549,15 @@ namespace Combat.Infrastructure.Migrations
                     b.HasOne("Combat.Infrastructure.Persistence.Records.CombatInstanceRecord", null)
                         .WithMany("Fighters")
                         .HasForeignKey("CombatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Combat.Infrastructure.Persistence.Records.CombatProofRecord", b =>
+                {
+                    b.HasOne("Combat.Infrastructure.Persistence.Records.CombatInstanceRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Combat.Infrastructure.Persistence.Records.CombatProofRecord", "CombatId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

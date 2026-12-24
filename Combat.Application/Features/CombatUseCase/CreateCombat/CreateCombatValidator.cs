@@ -21,6 +21,17 @@ public sealed class CreateCombatValidator : AbstractValidator<CreateCombatComman
         RuleFor(command => command.Floor)
             .InclusiveBetween(1, monsterOptions.Value.MaxFloor)
             .WithMessage("Floor must be between 1 and the last floor (1-based).");
+        RuleFor(command => command.RoomKey)
+            .Must(
+                (command, key) =>
+                    key is null
+                    || key == FormattableString.Invariant($"f{command.Floor}/r{command.RoomId}")
+                    || (
+                        command.RoomId == 0
+                        && key == FormattableString.Invariant($"f{command.Floor}/corridor")
+                    )
+            )
+            .WithMessage("The room key must identify this floor and room.");
         RuleFor(command => command.DungeonLevel)
             .GreaterThanOrEqualTo(1)
             .WithMessage("DungeonLevel must be 1 or more (1-based).");
@@ -49,6 +60,8 @@ public sealed class CreateCombatValidator : AbstractValidator<CreateCombatComman
             )
             .WithMessage("Each mob can join the combat once.");
         RuleForEach(command => command.Monsters)
+            .Must(monster => !monster.IsBoss || !monster.IsMiniBoss)
+            .WithMessage("A mob cannot be both a boss and a mini-boss.")
             .Must(monster => monster.ElementId != Guid.Empty)
             .WithMessage("ElementId is required.");
     }

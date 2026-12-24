@@ -100,9 +100,13 @@ public sealed class ActiveTurnTimerWorker(
 
             return true;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateConcurrencyException exception)
         {
-            logger.Debug("Combat {CombatId} changed while its turn was passed; skipped.", combatId);
+            logger.Debug(
+                exception,
+                "Combat {CombatId} changed while its turn was passed; skipped.",
+                combatId
+            );
             return false;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

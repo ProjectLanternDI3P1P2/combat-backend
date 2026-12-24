@@ -31,6 +31,66 @@ Paramètres communs : `RabbitMq__Enabled`, `RabbitMq__HostName`,
 `RabbitMq__Password`, `RabbitMq__ExchangeName`.
 Exchange de ce service : `combat.events`.
 
+### Confirmation des combats pour le classement
+
+Appliquer la migration `CombatCompletionProofs` et provisionner les liaisons
+durables suivantes. Activer ensuite `RabbitMq__ConsumeCombatProofs=true`,
+désactivé par défaut et indépendant de `RabbitMq__Enabled`. Les files de
+Combat sont distinctes de celles de Reward et Leaderboard.
+
+| Flux | Exchange | Clé de routage | Configuration Combat |
+| --- | --- | --- | --- |
+| Acceptation Dungeon | `dungeon.progression` | `dungeon.combat-resolved.v1` | `RabbitMq__DungeonAcceptanceQueueName=combat.dungeon-acceptance` |
+| Confirmation Reward | `rewards.progression` | `rewards.combat-confirmed.v1` | `RabbitMq__RewardConfirmationQueueName=combat.reward-confirmation` |
+| Résultat vers Leaderboard | `combat.events` | `combat.combat-completed.v1` | `RabbitMq__ExchangeName=combat.events` |
+
+`CreateCombat` fige les acteurs effectivement admis et les définitions de
+monstres. Le rôle se déduit des combattants et de la liste séparée des
+autorisations de spectateur. `StartedAt` est l’heure d’admission enregistrée
+à la création du combat. La classe est
+lue sur chaque définition. Le champ facultatif `EncounterMonster.is_mini_boss`
+permet une rencontre mixte et exclut `is_boss`. Les clients qui envoient
+uniquement des mobs ordinaires et des boss ne créent aucun mini-boss.
+La version 1 du bestiaire correspond à cette classification initiale.
+
+`ReportCombatResult` réutilise le même identifiant de commande à chaque
+tentative. Le résultat candidat reste interne. Seul un événement Dungeon
+avec l’heure de fin du combat, la rencontre et les mêmes combattants et états
+KO autorise la publication. En cas de victoire, il faut également une
+confirmation Reward portant le même identifiant d’acceptation. Les deux
+messages peuvent arriver dans n’importe quel ordre. Une défaite n’attend
+aucun tirage. Les entrées invalides ou les anciens combats sans définition
+fiable sont rejetés sans remise en file. Prévoir une file de quarantaine.
+
+La ligne `CombatProofs` contient les preuves et les octets du résultat
+dès qu’il est complet. Une ligne sans `Payload` attend une preuve. Un contenu
+avec `PublishedAt` nul attend une confirmation du broker. Les reprises
+conservent le même identifiant. Les contrats Protobuf locaux suivent les
+numéros des champs de Dungeon, Reward et Leaderboard. La sortie utilise
+`GameEventEnvelope.combat_completed` et conserve la fin effective comme
+date de référence. L’éligibilité indique uniquement victoire et absence de
+KO. Leaderboard applique la présence confirmée par Player avant attribution.
+
+### Actions et effets détaillés
+
+Appliquer la migration `CombatResolutionHistory`. Dès la création, le serveur
+enregistre les actions et les effets dans `CombatInstances.HistoryJson`, dans
+la même transaction que l’état de jeu. Un combat commencé avant cette migration
+garde un historique inconnu. Sa publication C05 reste possible sans fabriquer
+de données détaillées.
+
+Provisionner la liaison durable de Leaderboard sur `combat.events` avec la clé
+`combat.evidence-batch.v1`, conserver `RabbitMq__ConsumeCombatProofs=true` et
+activer `RabbitMq__PublishEvidence=true`. La publication des détails est
+désactivée par défaut. Le worker attend la confirmation du broker pour C05
+avant d’envoyer le lot détaillé. Il utilise un canal indépendant, avec
+publication obligatoire et confirmation RabbitMQ. Une ligne `CombatProofs`
+dont `EvidencePayload` est renseigné et `EvidencePublishedAt` nul reste à
+livrer. Une reprise conserve `EvidenceMessageId` et les mêmes octets.
+
+Le format, les séquences et les limites sont décrits dans
+[le contrat des preuves de combat](combat-evidence.md).
+
 ## Autres paramètres fournis par Compose
 
 - `ConnectionStrings__DefaultConnection` : uniquement la base de ce service.
@@ -61,3 +121,7 @@ Ne pas mettre de jeton dans un ARG, une image ou un fichier versionné.
 ```sh
 docker build --secret id=github_packages_credentials,env=GITHUB_PACKAGES_CREDENTIALS .
 ```
+
+### Bestiaire versionné
+
+Appliquer `PublishBestiary`, mettre à jour le lecteur Leaderboard et vérifier la liaison de `combat.events` vers la collecte avant d’activer `RabbitMq__PublishBestiary=true` avec `RabbitMq__ConsumeCombatProofs=true`. Le nouveau flux utilise un canal indépendant. Pour le suspendre, désactiver uniquement `PublishBestiary`. Les versions en attente restent dans `combat_bestiary` avec `published_at IS NULL`. Garder cette table pour préserver les versions historiques.

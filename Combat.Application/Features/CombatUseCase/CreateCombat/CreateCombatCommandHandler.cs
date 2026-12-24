@@ -81,7 +81,8 @@ public sealed class CreateCombatCommandHandler(
                 request.RunId,
                 request.Floor,
                 request.RoomId,
-                request.SpectatorPlayerIds
+                request.SpectatorPlayerIds,
+                request.RoomKey
             )
         );
         combat.Start(dice, now, combatOptions.Value.TurnDurationSeconds);
@@ -113,7 +114,14 @@ public sealed class CreateCombatCommandHandler(
         List<Fighter> monsters = [];
         foreach (EncounterMonster monster in request.Monsters)
         {
-            MonsterClass monsterClass = monster.IsBoss ? MonsterClass.Boss : MonsterClass.Ordinary;
+            MonsterClass monsterClass = monster switch
+            {
+                { IsMiniBoss: true } => MonsterClass.SubBoss,
+                { IsBoss: true } when request.EncounterType == EncounterType.SubBoss =>
+                    MonsterClass.SubBoss,
+                { IsBoss: true } => MonsterClass.Boss,
+                _ => MonsterClass.Ordinary,
+            };
             if (
                 !definitionsByClass.TryGetValue(
                     monsterClass,
