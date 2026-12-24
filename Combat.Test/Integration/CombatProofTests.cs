@@ -9,9 +9,11 @@ using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Moq;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
 using Reward.Contracts.Events.V1;
 using Result = Combat.Domain.Enums.CombatResult;
 
@@ -149,6 +151,87 @@ public sealed class CombatProofTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MalformedRecordsDoNotReserveACombatOrAProofId()
+    {
+        var (_, accepted, reward) = await SeedAsync();
+        await using var db = Context();
+        var inbox = new CombatProofInbox(db);
+        foreach (
+            var (route, id, body) in new (string, string, byte[])[]
+            {
+                ("invalid", accepted.MessageId, accepted.ToByteArray()),
+                (CombatProofInbox.AcceptanceRoute, accepted.MessageId, [0x80]),
+                (CombatProofInbox.AcceptanceRoute, "", accepted.ToByteArray()),
+                (
+                    CombatProofInbox.AcceptanceRoute,
+                    Guid.NewGuid().ToString(),
+                    accepted.ToByteArray()
+                ),
+            }
+        )
+            (await inbox.StoreAsync(route, id, body, token)).Should().BeFalse();
+
+        Action<CombatResolved>[] invalidAcceptances =
+        [
+            a => a.CombatId = "bad",
+            a => a.CombatId = Guid.NewGuid().ToString(),
+            a => a.RunId = Guid.NewGuid().ToString(),
+            a => a.GameSessionId = Guid.NewGuid().ToString(),
+            a => a.EncounterId = Guid.NewGuid().ToString(),
+            a => a.Floor++,
+            a => a.ClearWon(),
+            a => a.Won = false,
+            a => a.ResolutionSeq = 0,
+            a => a.TimeOrigin = "acceptance",
+            a => a.CombatEndedAt = null,
+            a => a.CombatEndedAt.Nanos = a.OccurredAt.Nanos = -1,
+            a => a.CombatEndedAt.Seconds = ++a.OccurredAt.Seconds,
+            a => a.Participants.Clear(),
+            a => a.Participants[0].KnockedOut = true,
+        ];
+        foreach (var mutate in invalidAcceptances)
+        {
+            var bad = accepted.Clone();
+            mutate(bad);
+            (await StoreAsync(bad)).Should().BeFalse();
+        }
+
+        Action<CombatRewardsConfirmed>[] invalidRewards =
+        [
+            r => r.DungeonAcceptanceId = "bad",
+            r => r.Revision = 2,
+            r => r.ConfirmedAt = null,
+            r => r.ConfirmedAt.Nanos = -1,
+        ];
+        foreach (var mutate in invalidRewards)
+        {
+            var bad = reward.Clone();
+            mutate(bad);
+            (await StoreAsync(bad)).Should().BeFalse();
+        }
+        (await db.CombatProofs.AnyAsync(token)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CommittedIdsCannotProveAnotherCombatOrBeReplaced()
+    {
+        var (_, accepted, reward) = await SeedAsync();
+        (await StoreAsync(accepted)).Should().BeTrue();
+        (await StoreAsync(reward)).Should().BeTrue();
+        var payload = (await ProofAsync()).Payload;
+        var (_, other, otherReward) = await SeedAsync();
+        other.MessageId = accepted.MessageId;
+        otherReward.RewardsConfirmationId = reward.RewardsConfirmationId;
+        (await StoreAsync(other)).Should().BeFalse();
+        (await StoreAsync(otherReward)).Should().BeFalse();
+        reward.RewardsConfirmationId = Guid.NewGuid().ToString();
+        accepted.MessageId = Guid.NewGuid().ToString();
+        (await StoreAsync(accepted)).Should().BeFalse();
+        (await StoreAsync(reward)).Should().BeFalse();
+        (await ProofAsync()).Payload.Should().Equal(payload);
+    }
+
+    [Fact]
     public async Task MissingHistoricalMonsterDefinition_CannotBeInferredFromTodaysBestiary()
     {
         var (_, accepted, reward) = await SeedAsync(legacy: true);
@@ -193,12 +276,7 @@ public sealed class CombatProofTests : IAsyncLifetime
             RewardConfirmationQueueName = $"reward-{Guid.NewGuid():N}",
         };
         var outgoing = await channel.QueueDeclareAsync(cancellationToken: ct);
-        await channel.QueueBindAsync(
-            outgoing.QueueName,
-            exchange,
-            CombatCompletion.EventType + ".v1",
-            cancellationToken: ct
-        );
+        var log = new Mock<ILogger<CombatProofWorker>>();
         await using var services = new ServiceCollection()
             .AddDbContext<CombatDbContext>(o => o.UseNpgsql(database.ConnectionString))
             .AddScoped<CombatProofInbox>()
@@ -207,7 +285,7 @@ public sealed class CombatProofTests : IAsyncLifetime
             services.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(options),
             new SystemClock(),
-            NullLogger<CombatProofWorker>.Instance
+            log.Object
         );
         try
         {
@@ -224,16 +302,31 @@ public sealed class CombatProofTests : IAsyncLifetime
                 reward
             );
             await worker.StartAsync(ct);
+            // Without a binding the broker must return the message. The outbox
+            // keeps the original payload for the retry after the binding appears.
+            while (
+                !log.Invocations.Any(entry =>
+                    entry.Arguments.Any(x => x is PublishException { IsReturn: true })
+                )
+            )
+                await Task.Delay(50, ct);
+            var pending = await ProofAsync();
+            pending.PublishedAt.Should().BeNull();
+            await channel.QueueBindAsync(
+                outgoing.QueueName,
+                exchange,
+                CombatCompletion.EventType + ".v1",
+                cancellationToken: ct
+            );
             BasicGetResult? delivered;
             while (
                 (delivered = await channel.BasicGetAsync(outgoing.QueueName, autoAck: true, ct))
                     is null
             )
                 await Task.Delay(50, ct);
-            var proof = await ProofAsync();
-            delivered.BasicProperties.MessageId.Should().Be(proof.MessageId.ToString());
+            delivered.BasicProperties.MessageId.Should().Be(pending.MessageId.ToString());
             delivered.BasicProperties.Persistent.Should().BeTrue();
-            delivered.Body.ToArray().Should().Equal(proof.Payload);
+            delivered.Body.ToArray().Should().Equal(pending.Payload);
             while ((await ProofAsync()).PublishedAt is null)
                 await Task.Delay(50, ct);
         }
@@ -260,6 +353,15 @@ public sealed class CombatProofTests : IAsyncLifetime
                 cancellationToken: ct
             );
             await channel.QueueBindAsync(queue, exchange, route, cancellationToken: ct);
+            if (route == CombatProofInbox.AcceptanceRoute)
+                await channel.BasicPublishAsync(
+                    exchange,
+                    route,
+                    true,
+                    new BasicProperties { MessageId = id },
+                    new byte[] { 0x80 },
+                    ct
+                );
             await channel.BasicPublishAsync(
                 exchange,
                 route,

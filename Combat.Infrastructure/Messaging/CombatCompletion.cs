@@ -49,6 +49,26 @@ public static class CombatCompletion
         if (won)
             completed.RewardsConfirmationId = proof.RewardsConfirmationId!.Value.ToString("D");
 
+        AppendFighters(combat, completed);
+        return new GameEventEnvelope
+        {
+            EnvelopeVersion = 1,
+            EventVersion = 1,
+            MessageId = Guid.NewGuid().ToString("D"),
+            TransactionId = result.CombatId,
+            ProducerSquad = ProducerSquad.Combat,
+            EventType = EventType,
+            OccurredAt = result.EndedAt,
+            CorrelationId = result.GameSessionId,
+            CausationId = won ? completed.RewardsConfirmationId : completed.DungeonAcceptanceId,
+            CombatCompleted = completed,
+        };
+    }
+
+    private static void AppendFighters(CombatInstanceRecord combat, CombatCompleted completed)
+    {
+        var result = completed.Result;
+        bool won = result.Outcome == CombatOutcome.Won;
         // A spectator ID grants read access only and never enters Fighters.
         foreach (var fighter in combat.Fighters.OrderBy(f => f.Order))
         {
@@ -72,10 +92,12 @@ public static class CombatCompletion
                         HpMaxEnd = checked((uint)fighter.MaxHp),
                         ManaEnd = checked((uint)fighter.CurrentMana),
                         Eligible = won && !ko,
-                        Reason =
-                            ko ? "knocked_out"
-                            : won ? "standing"
-                            : "lost",
+                        Reason = (ko, won) switch
+                        {
+                            (true, _) => "knocked_out",
+                            (false, true) => "standing",
+                            _ => "lost",
+                        },
                     }
                 );
             }
@@ -105,18 +127,5 @@ public static class CombatCompletion
                 );
             }
         }
-        return new GameEventEnvelope
-        {
-            EnvelopeVersion = 1,
-            EventVersion = 1,
-            MessageId = Guid.NewGuid().ToString("D"),
-            TransactionId = result.CombatId,
-            ProducerSquad = ProducerSquad.Combat,
-            EventType = EventType,
-            OccurredAt = result.EndedAt,
-            CorrelationId = result.GameSessionId,
-            CausationId = won ? completed.RewardsConfirmationId : completed.DungeonAcceptanceId,
-            CombatCompleted = completed,
-        };
     }
 }

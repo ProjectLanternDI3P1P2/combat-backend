@@ -25,29 +25,10 @@ public sealed class CombatProofInbox(CombatDbContext db)
         CancellationToken token
     )
     {
-        if (!CanonicalId(messageId, out Guid id))
+        var delivery = Decode(route, messageId, body);
+        if (delivery is null)
             return false;
-        CombatResolved? acceptance = null;
-        CombatRewardsConfirmed? reward = null;
-        try
-        {
-            if (route == AcceptanceRoute)
-                acceptance = CombatResolved.Parser.ParseFrom(body.Span);
-            else if (route == ConfirmationRoute)
-                reward = CombatRewardsConfirmed.Parser.ParseFrom(body.Span);
-            else
-                return false;
-        }
-        catch (InvalidProtocolBufferException)
-        {
-            return false;
-        }
-        if (
-            messageId != (acceptance?.MessageId ?? reward?.RewardsConfirmationId)
-            || !CanonicalId(acceptance?.CombatId ?? reward?.CombatId, out Guid combatId)
-        )
-            return false;
-
+        Guid combatId = delivery.CombatId;
         await using var tx = await db.Database.BeginTransactionAsync(token);
         // Same lock as the instance repository. Simultaneous D04 and R18 arrivals
         // cannot each observe an empty inbox or emit two completions.
@@ -62,7 +43,8 @@ public sealed class CombatProofInbox(CombatDbContext db)
         if (
             combat is null
             || !Ready(combat)
-            || combat.RunId.ToString("D") != (acceptance?.RunId ?? reward?.RunId)
+            || combat.RunId.ToString("D")
+                != (delivery.Acceptance?.RunId ?? delivery.Confirmation?.RunId)
         )
             return false;
 
@@ -72,34 +54,8 @@ public sealed class CombatProofInbox(CombatDbContext db)
             row = new CombatProofRecord { CombatId = combatId };
             db.CombatProofs.Add(row);
         }
-        if (acceptance is not null)
-        {
-            if (
-                !Matches(combat, acceptance)
-                || (row.DungeonAcceptanceId.HasValue && row.DungeonAcceptanceId != id)
-            )
-                return false;
-            row.DungeonAcceptanceId = id;
-            // Dungeon is authoritative. A stale early R18 cannot prevent a later
-            // correct confirmation from arriving for the accepted encounter.
-            if (row.ConfirmedAcceptanceId != id)
-            {
-                row.ConfirmedAcceptanceId = null;
-                row.RewardsConfirmationId = null;
-            }
-        }
-        else
-        {
-            if (
-                !Matches(combat, reward!)
-                || !CanonicalId(reward!.DungeonAcceptanceId, out Guid confirmed)
-                || (row.DungeonAcceptanceId.HasValue && row.DungeonAcceptanceId != confirmed)
-                || (row.RewardsConfirmationId.HasValue && row.RewardsConfirmationId != id)
-            )
-                return false;
-            row.RewardsConfirmationId = id;
-            row.ConfirmedAcceptanceId = confirmed;
-        }
+        if (!AttachProof(combat, row, delivery))
+            return false;
 
         if (
             row.Payload is null
@@ -129,6 +85,80 @@ public sealed class CombatProofInbox(CombatDbContext db)
             // A proof ID already committed for another combat is a permanent conflict.
             return false;
         }
+        return true;
+    }
+
+    private sealed record Delivery(
+        Guid MessageId,
+        Guid CombatId,
+        CombatResolved? Acceptance,
+        CombatRewardsConfirmed? Confirmation
+    );
+
+    private static Delivery? Decode(string route, string? messageId, ReadOnlyMemory<byte> body)
+    {
+        if (!CanonicalId(messageId, out Guid id))
+            return null;
+        CombatResolved? acceptance = null;
+        CombatRewardsConfirmed? reward = null;
+        try
+        {
+            if (route == AcceptanceRoute)
+                acceptance = CombatResolved.Parser.ParseFrom(body.Span);
+            else if (route == ConfirmationRoute)
+                reward = CombatRewardsConfirmed.Parser.ParseFrom(body.Span);
+            else
+                return null;
+        }
+        catch (InvalidProtocolBufferException)
+        {
+            return null;
+        }
+        if (
+            messageId != (acceptance?.MessageId ?? reward?.RewardsConfirmationId)
+            || !CanonicalId(acceptance?.CombatId ?? reward?.CombatId, out Guid combatId)
+        )
+            return null;
+
+        return new Delivery(id, combatId, acceptance, reward);
+    }
+
+    private static bool AttachProof(
+        CombatInstanceRecord combat,
+        CombatProofRecord row,
+        Delivery delivery
+    )
+    {
+        var (id, _, acceptance, reward) = delivery;
+        if (acceptance is not null)
+        {
+            if (
+                !Matches(combat, acceptance)
+                || (row.DungeonAcceptanceId.HasValue && row.DungeonAcceptanceId != id)
+            )
+                return false;
+            row.DungeonAcceptanceId = id;
+            // Dungeon is authoritative. A stale early R18 cannot prevent a later
+            // correct confirmation from arriving for the accepted encounter.
+            if (row.ConfirmedAcceptanceId != id)
+            {
+                row.ConfirmedAcceptanceId = null;
+                row.RewardsConfirmationId = null;
+            }
+        }
+        else
+        {
+            if (
+                !Matches(combat, reward!)
+                || !CanonicalId(reward!.DungeonAcceptanceId, out Guid confirmed)
+                || (row.DungeonAcceptanceId.HasValue && row.DungeonAcceptanceId != confirmed)
+                || (row.RewardsConfirmationId.HasValue && row.RewardsConfirmationId != id)
+            )
+                return false;
+            row.RewardsConfirmationId = id;
+            row.ConfirmedAcceptanceId = confirmed;
+        }
+
         return true;
     }
 

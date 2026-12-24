@@ -24,6 +24,19 @@ jobs:
     name: SonarQube Cloud scan
     runs-on: ubuntu-latest
     services:
+      # Exercise mandatory delivery and recovery against a real broker.
+      rabbitmq:
+        image: rabbitmq:4-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: combat
+          RABBITMQ_DEFAULT_PASS: combat
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
       postgres:
         image: postgres:17-alpine
         env:
@@ -79,6 +92,7 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           NuGetPackageSourceCredentials_github: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
+          COMBAT_TEST_RABBITMQ_CONNECTION: amqp://combat:combat@localhost:5672/
           COMBAT_TEST_DATABASE_CONNECTION: Host=localhost;Port=5432;Database=combat_test;Username=combat
         run: |
           dotnet dotnet-sonarscanner begin \
