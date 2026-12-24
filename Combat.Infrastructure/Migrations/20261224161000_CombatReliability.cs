@@ -25,12 +25,11 @@ public sealed class CombatReliability : Migration
             CREATE INDEX combat_pending_parts ON combat_evidence_parts(combat_id,part_number)
                 WHERE published_at IS NULL;
 
-            -- Dungeon currently generates ordinary encounters and guardians only.
-            -- Changing a role must publish a new denominator even with identical definitions.
+            -- Role overrides only. An empty table uses Dungeon's current generation rules.
             CREATE TABLE combat_generated_roles (
-                role text PRIMARY KEY CHECK(role IN ('Ordinary','Boss','SubBoss'))
+                role text PRIMARY KEY CHECK(role IN ('Ordinary','Boss','SubBoss')),
+                enabled boolean NOT NULL
             );
-            INSERT INTO combat_generated_roles VALUES ('Ordinary'),('Boss');
             CREATE CONSTRAINT TRIGGER update_generated_roles
                 AFTER INSERT OR UPDATE OR DELETE ON combat_generated_roles
                 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION capture_bestiary_at_commit();
@@ -38,7 +37,12 @@ public sealed class CombatReliability : Migration
         );
         migrationBuilder.Sql(
             Capture(
-                "EXISTS (SELECT FROM combat_generated_roles r WHERE r.role = \"MonsterDefinitionClass\")"
+                """
+                coalesce(
+                    (SELECT enabled FROM combat_generated_roles WHERE role = "MonsterDefinitionClass"),
+                    "MonsterDefinitionClass" IN ('Ordinary','Boss')
+                )
+                """
             )
         );
     }

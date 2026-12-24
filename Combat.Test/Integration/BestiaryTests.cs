@@ -22,6 +22,15 @@ public sealed partial class CombatProofTests
                 )
                 .SingleAsync(token);
         (await Versions()).Should().Be(0);
+        (
+            await db
+                .Database.SqlQueryRaw<bool>(
+                    """SELECT EXISTS(SELECT FROM combat_generated_roles) AS "Value" """
+                )
+                .SingleAsync(token)
+        )
+            .Should()
+            .BeFalse();
         var boss = new MonsterDefinition
         {
             Id = Guid.NewGuid(),
@@ -136,12 +145,19 @@ public sealed partial class CombatProofTests
         v3.Monsters.Single().Rank.Should().Be("mini_boss");
         v3.Monsters.Single().Accessible.Should().BeFalse();
         await db.Database.ExecuteSqlRawAsync(
-            "INSERT INTO combat_generated_roles VALUES ('SubBoss')",
+            "INSERT INTO combat_generated_roles (role, enabled) VALUES ('SubBoss', true)",
             token
         );
         var v4 = (await ReadAsync()).TypedContext.C11;
         v4.Version.Should().Be("4");
         v4.Monsters.Single().Accessible.Should().BeTrue();
+        await db.Database.ExecuteSqlRawAsync(
+            "DELETE FROM combat_generated_roles WHERE role = 'SubBoss'",
+            token
+        );
+        var v5 = (await ReadAsync()).TypedContext.C11;
+        v5.Version.Should().Be("5");
+        v5.Monsters.Single().Accessible.Should().BeFalse();
         (await SendAsync()).Should().BeFalse();
     }
 }
