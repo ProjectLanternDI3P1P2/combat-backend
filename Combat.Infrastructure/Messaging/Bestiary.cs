@@ -1,7 +1,7 @@
-using Combat.Infrastructure.Messaging.Evidence;
 using Combat.Infrastructure.Persistence;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
+using Leaderboard.Contracts.Collection.V1;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 
@@ -63,7 +63,7 @@ public static class Bestiary
             MessageId = id,
             TransactionId = id,
             CorrelationId = id,
-            ContextRecord = new ContextRecord { RecordJson = next.Body },
+            TypedContext = CollectionRecords.ReadContext(next.Body),
         };
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));

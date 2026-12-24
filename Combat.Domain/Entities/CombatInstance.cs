@@ -20,6 +20,9 @@ namespace Combat.Domain.Entities;
 /// </summary>
 public sealed class CombatInstance
 {
+    // Bump when resolution, target selection or turn semantics change.
+    public const uint RulesetVersion = 1;
+
     /// <summary>A turn never gets shorter than this, however often its hero let it pass.</summary>
     private const int MinTurnSeconds = 10;
 
@@ -201,7 +204,11 @@ public sealed class CombatInstance
             context ?? CombatContext.None
         )
         {
-            History = new CombatHistory { RoomKey = context?.RoomKey },
+            History = new CombatHistory
+            {
+                RoomKey = context?.RoomKey,
+                RulesetVersion = RulesetVersion,
+            },
             Status = CombatStatus.Active,
             StartedAt = startedAt,
         };

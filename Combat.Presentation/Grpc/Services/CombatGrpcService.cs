@@ -88,6 +88,11 @@ public sealed class CombatGrpcService(IMediator mediator, ILogger logger)
             Status =
                 result.Status == Combat.Domain.Enums.CombatStatus.Completed ? "finished" : "active",
             RunId = result.RunId.ToString(),
+            // Match PostgreSQL precision on the first reply and every replay.
+            StartedAt = Google.Protobuf.WellKnownTypes.Timestamp.FromDateTimeOffset(
+                result.StartedAt.AddTicks(-(result.StartedAt.Ticks % 10))
+            ),
+            IsSimulated = result.IsSimulated,
         };
 
         foreach (CombatParticipantResult participant in result.Participants)

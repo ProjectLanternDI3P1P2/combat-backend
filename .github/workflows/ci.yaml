@@ -23,7 +23,7 @@ concurrency:
 
 permissions:
   contents: read
-  # The called workflows restore Player.Contracts and Dungeon.Contracts from GitHub Packages.
+  # The called workflows restore Player, Dungeon, Reward and Leaderboard contracts from GitHub Packages.
   packages: read
 
 jobs:

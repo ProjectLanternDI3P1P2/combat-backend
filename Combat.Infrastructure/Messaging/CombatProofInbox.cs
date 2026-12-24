@@ -1,17 +1,19 @@
 using Combat.Domain.Enums;
-using Combat.Infrastructure.Messaging.Evidence;
 using Combat.Infrastructure.Persistence;
 using Combat.Infrastructure.Persistence.Records;
 using Google.Protobuf;
+using Leaderboard.Contracts.Collection.V1;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
+using Progression.Combat.V1;
 using Reward.Contracts.Events.V1;
 using Result = Combat.Domain.Enums.CombatResult;
 
 namespace Combat.Infrastructure.Messaging;
 
 /// <summary>Rendezvous for two independently redelivered proofs, in either order.</summary>
-public sealed class CombatProofInbox(CombatDbContext db)
+public sealed class CombatProofInbox(CombatDbContext db, IOptions<RabbitMqOptions>? options = null)
 {
     public const string AcceptanceRoute = "dungeon.combat-resolved.v1";
     public const string ConfirmationRoute = "rewards.combat-confirmed.v1";
@@ -57,6 +59,7 @@ public sealed class CombatProofInbox(CombatDbContext db)
         if (!AttachProof(combat, row, delivery))
             return false;
 
+        IReadOnlyList<GameEventEnvelope> parts = [];
         if (
             row.Payload is null
             && row.DungeonAcceptanceId.HasValue
@@ -72,8 +75,18 @@ public sealed class CombatProofInbox(CombatDbContext db)
             );
             row.MessageId = Guid.Parse(envelope.MessageId);
             row.Payload = envelope.ToByteArray();
-            if (CombatEvidence.Create(combat, envelope) is { } batch)
+            parts = CombatEvidence.Create(
+                combat,
+                envelope,
+                Math.Clamp(
+                    options?.Value.EvidenceBatchBytes ?? CombatEvidence.TargetBytes,
+                    2048,
+                    CombatEvidence.TargetBytes
+                )
+            );
+            if (parts.Count > 0)
             {
+                var batch = parts[^1];
                 row.EvidenceMessageId = Guid.Parse(batch.MessageId);
                 row.EvidencePayload = batch.ToByteArray();
             }
@@ -81,6 +94,17 @@ public sealed class CombatProofInbox(CombatDbContext db)
         try
         {
             await db.SaveChangesAsync(token);
+            for (int i = 0; i + 1 < parts.Count; i++)
+            {
+                var part = parts[i];
+                await db.Database.ExecuteSqlAsync(
+                    $"""
+                    INSERT INTO combat_evidence_parts(combat_id, part_number, message_id, payload)
+                    VALUES ({combatId}, {i + 1}, {Guid.Parse(part.MessageId)}, {part.ToByteArray()})
+                    """,
+                    token
+                );
+            }
             await tx.CommitAsync(token);
         }
         catch (DbUpdateException e)
@@ -206,6 +230,11 @@ public sealed class CombatProofInbox(CombatDbContext db)
             || result.TimeOrigin != "combat"
             || result.CombatEndedAt is null
             || !result.CombatEndedAt.Equals(result.OccurredAt)
+            || (
+                result.HasIsSimulated
+                && result.IsSimulated != combat.Fighters.Any(f => f.IsFromMockedData)
+            )
+            || !MatchesDefeatedMonsters(combat, result)
         )
             return false;
         try
@@ -213,7 +242,12 @@ public sealed class CombatProofInbox(CombatDbContext db)
             // C06 can carry 100 ns ticks. PostgreSQL truncates timestamps to microseconds.
             if (
                 result.CombatEndedAt.ToDateTimeOffset().UtcTicks / 10
-                != combat.EndedAt!.Value.UtcTicks / 10
+                    != combat.EndedAt!.Value.UtcTicks / 10
+                || (
+                    result.CombatStartedAt is not null
+                    && result.CombatStartedAt.ToDateTimeOffset().UtcTicks / 10
+                        != combat.StartedAt.UtcTicks / 10
+                )
             )
                 return false;
         }
@@ -228,7 +262,31 @@ public sealed class CombatProofInbox(CombatDbContext db)
                     actor.HeroId == hero.ExternalId.ToString("D")
                     && actor.PlayerId == hero.OwnerPlayerId!.Value.ToString("D")
                     && actor.StateKnown
+                    && (!actor.HasHpEnd || actor.HpEnd == hero.CurrentHp)
+                    && (!actor.HasManaEnd || actor.ManaEnd == hero.CurrentMana)
                     && actor.KnockedOut == (hero.State == FighterState.KnockedOut)
+                )
+            );
+    }
+
+    private static bool MatchesDefeatedMonsters(CombatInstanceRecord combat, CombatResolved result)
+    {
+        if (result.DefeatedMonsters.Count == 0)
+            return !result.Won || (!result.HasIsSimulated && result.CombatStartedAt is null);
+        if (!result.Won)
+            return false;
+        var defeated = combat
+            .Fighters.Where(f =>
+                f.Type == FighterType.Monster && f.State == FighterState.KnockedOut
+            )
+            .ToList();
+        return defeated.Count == result.DefeatedMonsters.Count
+            && defeated.All(f =>
+                result.DefeatedMonsters.Any(m =>
+                    m.ElementId == f.ExternalId.ToString("D")
+                    && m.IsBoss == (f.MonsterClass == MonsterClass.Boss)
+                    && m.IsMiniBoss == (f.MonsterClass == MonsterClass.SubBoss)
+                    && (!m.IsFinalGuardian || m.IsBoss)
                 )
             );
     }

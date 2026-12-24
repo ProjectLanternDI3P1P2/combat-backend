@@ -102,13 +102,16 @@ public sealed class SubmitCombatActionCommandHandlerTests
                     _token
                 )
             )
-            .ReturnsAsync(0);
+            .ReturnsAsync(new InventoryDebit(0, _combat.StartedAt));
 
         var first = await _handler.Handle(_command, _token);
         var replay = await _handler.Handle(_command, _token);
 
         replay.Events.Should().Equal(first.Events);
         _hero.CurrentMana.Should().Be(20);
+        var recorded = _combat.History!.Actions[0];
+        recorded.DebitAppliedAt.Should().Be(_combat.StartedAt);
+        recorded.ConfirmedAt.Should().Be(_combat.StartedAt);
         _hero.Items.Single().Quantity.Should().Be(0);
         _inventory.Verify(
             client =>
@@ -212,7 +215,7 @@ public sealed class SubmitCombatActionCommandHandlerTests
                     _token
                 )
             )
-            .ReturnsAsync(1);
+            .ReturnsAsync(new InventoryDebit(1, null));
         await _handler.Handle(_command, _token);
 
         var act = () => _handler.Handle(_command with { CallerPlayerId = Guid.NewGuid() }, _token);

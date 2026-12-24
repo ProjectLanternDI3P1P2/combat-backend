@@ -14,6 +14,9 @@ public sealed record CreateCombatResult(
     IReadOnlyList<CombatParticipantResult> Participants
 )
 {
+    public DateTimeOffset StartedAt { get; init; }
+    public bool IsSimulated { get; init; }
+
     public static CreateCombatResult From(CombatInstance combat)
     {
         return new CreateCombatResult(
@@ -24,7 +27,11 @@ public sealed record CreateCombatResult(
             combat.EncounterType,
             combat.Status,
             [.. combat.Fighters.Select(CombatParticipantResult.From)]
-        );
+        )
+        {
+            StartedAt = combat.StartedAt,
+            IsSimulated = combat.Fighters.Any(f => f.IsFromMockedData),
+        };
     }
 }
 

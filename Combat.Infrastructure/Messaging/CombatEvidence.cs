@@ -1,12 +1,13 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
 using Combat.Domain.Enums;
 using Combat.Domain.ValueObjects;
-using Combat.Infrastructure.Messaging.Evidence;
 using Combat.Infrastructure.Persistence.Records;
+using Google.Protobuf;
+using Leaderboard.Contracts.Collection.V1;
+using FighterSnapshot = Leaderboard.Contracts.Collection.V1.FighterSnapshot;
+using Timestamp = Google.Protobuf.WellKnownTypes.Timestamp;
 
 namespace Combat.Infrastructure.Messaging;
 
@@ -14,314 +15,383 @@ namespace Combat.Infrastructure.Messaging;
 public sealed class CombatEvidence
 {
     public const string EventType = "combat.evidence-batch";
-    private static readonly JsonSerializerOptions Wire = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
-
+    public const int TargetBytes = 256 * 1024;
     private readonly CombatInstanceRecord combat;
     private readonly CombatHistory history;
     private readonly Dictionary<Guid, CombatFighterRecord> fighters;
-    private readonly Dictionary<string, int> counts = [];
-    private readonly JsonArray records = [];
+    private readonly string runId;
+    private readonly string combatId;
+    private uint skills,
+        uses,
+        turns;
 
     private CombatEvidence(CombatInstanceRecord combat, CombatHistory history)
     {
         this.combat = combat;
         this.history = history;
         fighters = combat.Fighters.ToDictionary(f => f.FighterId);
+        runId = combat.RunId.ToString("D");
+        combatId = combat.CombatId.ToString("D");
     }
 
-    public static GameEventEnvelope? Create(
+    public static IReadOnlyList<GameEventEnvelope> Create(
         CombatInstanceRecord combat,
-        GameEventEnvelope completion
+        GameEventEnvelope completion,
+        int targetBytes = TargetBytes
     )
     {
         if (combat.HistoryJson is null)
-            return null;
+            return [];
         var history = JsonSerializer.Deserialize<CombatHistory>(
             combat.HistoryJson,
             JsonSerializerOptions.Web
         )!;
         var evidence = new CombatEvidence(combat, history);
         var anchor = completion.CombatCompleted.Result.Participants[0];
-        return new GameEventEnvelope
-        {
-            EnvelopeVersion = 1,
-            EventVersion = 1,
-            EventType = EventType,
-            MessageId = Guid.NewGuid().ToString("D"),
-            ProducerSquad = ProducerSquad.Combat,
-            TransactionId = completion.TransactionId,
-            CorrelationId = completion.CorrelationId,
-            CausationId = completion.MessageId,
-            OccurredAt = completion.OccurredAt,
-            EvidenceBatch = new EvidenceBatch
+        GameEventEnvelope Envelope() =>
+            new()
             {
-                CombatId = combat.CombatId.ToString("D"),
-                RunId = combat.RunId.ToString("D"),
-                HeroId = anchor.HeroId,
-                PlayerId = anchor.PlayerId,
-                RecordsJson = evidence.Build(),
-            },
-        };
+                EnvelopeVersion = 1,
+                EventVersion = 1,
+                EventType = EventType,
+                MessageId = Guid.NewGuid().ToString("D"),
+                ProducerSquad = ProducerSquad.Combat,
+                TransactionId = completion.TransactionId,
+                CorrelationId = completion.CorrelationId,
+                CausationId = completion.MessageId,
+                OccurredAt = completion.OccurredAt,
+                TypedEvidence = new TypedEvidenceBatch
+                {
+                    CombatId = evidence.combatId,
+                    RunId = evidence.runId,
+                    HeroId = anchor.HeroId,
+                    PlayerId = anchor.PlayerId,
+                },
+            };
+
+        // Include space for the outer length prefix. Never split one logical record.
+        var envelope = Envelope();
+        var parts = new List<GameEventEnvelope> { envelope };
+        int header = envelope.CalculateSize() + 4;
+        int size = header;
+        foreach (var record in evidence.Build())
+        {
+            int length = record.CalculateSize();
+            int bytes = 1 + CodedOutputStream.ComputeLengthSize(length) + length;
+            if (size + bytes > targetBytes && envelope.TypedEvidence.Records.Count > 0)
+            {
+                envelope = Envelope();
+                parts.Add(envelope);
+                size = header;
+            }
+            envelope.TypedEvidence.Records.Add(record);
+            size += bytes;
+        }
+        return parts;
     }
 
-    private string Build()
+    private IEnumerable<EvidenceRecord> Build()
     {
         var key = history.RoomKey
             ?? FormattableString.Invariant($"f{combat.Floor}/r{combat.RoomId}");
-        Add(
-            "C01",
-            combat.StartedAt,
-            new
-            {
-                GameSessionId = combat.SessionId,
-                combat.EncounterId,
-                RoomId = StableId($"{combat.RunId:D}:{key}"),
-                RoomKey = key,
-                FloorNumber = combat.Floor,
-                EncounterType = Code(combat.EncounterType),
-                Fighters = combat.Fighters.OrderBy(f => f.Order).Select(Fighter),
-            }
-        );
+        var start = new C01Record
+        {
+            RunId = runId,
+            CombatId = combatId,
+            StreamSeq = 1,
+            OccurredAt = At(combat.StartedAt),
+            GameSessionId = combat.SessionId.ToString(),
+            EncounterId = combat.EncounterId.ToString(),
+            RoomId = StableId($"{runId}:{key}"),
+            RoomKey = key,
+            FloorNumber = (uint)combat.Floor,
+            EncounterType = Code(combat.EncounterType),
+            IsSimulated = combat.Fighters.Any(f => f.IsFromMockedData),
+            Fighters = { combat.Fighters.OrderBy(f => f.Order).Select(Fighter) },
+        };
+        if (history.RulesetVersion is uint version)
+            start.RulesetVersion = version;
+        yield return new EvidenceRecord { C01 = start };
+
         var targets = history
             .Effects.Where(e => !e.SourceEffectSeq.HasValue)
             .ToLookup(e => e.ActionSeq);
         for (int i = 0; i < history.Actions.Count; i++)
-            Action(history.Actions[i], i + 1, targets[i + 1]);
+            foreach (var row in Action(history.Actions[i], (uint)i + 1, targets[i + 1]))
+                yield return row;
         for (int i = 0; i < history.Effects.Count; i++)
-            Effect(history.Effects[i], i + 1);
-        Close();
-        return records.ToJsonString();
+            yield return new EvidenceRecord { C08 = Effect(history.Effects[i], (uint)i + 1) };
+        yield return new EvidenceRecord { C10 = Close() };
     }
 
-    private static object Fighter(CombatFighterRecord fighter)
+    private static FighterSnapshot Fighter(CombatFighterRecord fighter)
     {
-        bool hero = fighter.Type == FighterType.Hero;
-        return new
+        var snapshot = new FighterSnapshot
         {
-            fighter.FighterId,
-            EntityId = fighter.ExternalId,
+            FighterId = fighter.FighterId.ToString(),
+            EntityId = fighter.ExternalId.ToString(),
             Kind = Code(fighter.Type),
-            fighter.Level,
-            HpStart = fighter.InitialCurrentHp,
-            HpMax = fighter.InitialMaxHp,
-            ManaStart = fighter.InitialCurrentMana,
-            ManaMax = fighter.InitialMaxMana,
-            HeroId = hero ? fighter.ExternalId : (Guid?)null,
-            PlayerId = fighter.OwnerPlayerId,
-            MonsterInstanceId = hero ? (Guid?)null : fighter.FighterId,
-            ElementId = hero ? (Guid?)null : fighter.ExternalId,
-            MonsterTypeId = fighter.MonsterDefinitionId,
-            Rank = fighter.MonsterClass switch
+            Level = (uint)fighter.Level,
+            HpStart = (uint)fighter.InitialCurrentHp,
+            HpMax = (uint)fighter.InitialMaxHp,
+            ManaStart = (uint)fighter.InitialCurrentMana,
+            ManaMax = (uint)fighter.InitialMaxMana,
+        };
+        if (fighter.Type == FighterType.Hero)
+        {
+            snapshot.HeroId = snapshot.EntityId;
+            snapshot.PlayerId = fighter.OwnerPlayerId!.Value.ToString();
+        }
+        else
+        {
+            snapshot.MonsterInstanceId = snapshot.FighterId;
+            snapshot.ElementId = snapshot.EntityId;
+            snapshot.MonsterTypeId = fighter.MonsterDefinitionId!.Value.ToString();
+            snapshot.Rank = fighter.MonsterClass switch
             {
                 MonsterClass.Boss => "boss",
                 MonsterClass.SubBoss => "mini_boss",
                 MonsterClass.Ordinary => "normal",
-                _ => null,
-            },
-        };
+                _ => throw new InvalidOperationException("Missing frozen monster class."),
+            };
+        }
+        return snapshot;
     }
 
-    private void Action(ResolvedAction action, int seq, IEnumerable<ResolvedEffect> targets)
+    private IEnumerable<EvidenceRecord> Action(
+        ResolvedAction action,
+        uint seq,
+        IEnumerable<ResolvedEffect> targets
+    )
     {
         var actor = fighters[action.ActorId];
-        string origin = actor.Type == FighterType.Monster ? "monster" : "human";
-        if (action.Automatic && actor.Type == FighterType.Hero)
-            origin = "timeout";
-        var skillId = action.Skill is null ? (Guid?)null : StableId($"skill:{action.Skill.Code}");
+        bool hero = actor.Type == FighterType.Hero;
         int mana = action.Skill?.ManaCost ?? 0;
-        Add(
-            "C07",
-            action.EndedAt,
-            new
+        var command = new C07Record
+        {
+            RunId = runId,
+            CombatId = combatId,
+            StreamSeq = seq,
+            OccurredAt = At(action.EndedAt),
+            ActionSeq = seq,
+            CommandId = action.CommandId.ToString(),
+            ActionId = action.CommandId.ToString(),
+            ActorFighterId = action.ActorId.ToString(),
+            TurnSeq = (uint)action.Turn,
+            Kind = Kind(action.Kind),
+            Origin =
+                !hero ? "monster"
+                : action.Automatic ? "timeout"
+                : "human",
+            Applied = true,
+            ManaSpent = (uint)mana,
+            ManaBefore = (uint)action.ManaBefore,
+            ManaAfter = (uint)(action.ManaBefore - mana),
+        };
+        if (hero)
+        {
+            command.HeroId = actor.ExternalId.ToString();
+            command.PlayerId = actor.OwnerPlayerId!.Value.ToString();
+        }
+        if (action.Skill is not null)
+            command.SkillId = StableId($"skill:{action.Skill.Code}");
+        if (action.Item is not null)
+            command.UseId = command.CommandId;
+        yield return new EvidenceRecord { C07 = command };
+        if (hero)
+        {
+            var turn = new C09Record
             {
+                RunId = runId,
+                CombatId = combatId,
+                HeroId = command.HeroId,
+                PlayerId = command.PlayerId,
+                StreamSeq = ++turns,
+                OccurredAt = command.OccurredAt,
                 ActionSeq = seq,
-                action.CommandId,
-                ActionId = action.CommandId,
-                ActorFighterId = action.ActorId,
-                TurnSeq = action.Turn,
-                Kind = Kind(action.Kind),
-                Origin = origin,
-                Applied = true,
-                SkillId = skillId,
-                UseId = action.Item is null ? (Guid?)null : action.CommandId,
-                ManaSpent = mana,
-                action.ManaBefore,
-                ManaAfter = action.ManaBefore - mana,
-            },
-            actor
-        );
-        if (actor.Type == FighterType.Hero)
-            Turn(action, actor, seq);
+                TurnSeq = command.TurnSeq,
+                ActorFighterId = command.ActorFighterId,
+                CommandId = command.CommandId,
+                StartedAt = At(action.StartedAt),
+                EndedAt = command.OccurredAt,
+                Resolution =
+                    action.Automatic ? "timeout"
+                    : action.Kind == FightActionType.Pass ? "pass"
+                    : "action",
+            };
+            if (action.ReceivedAt.HasValue)
+                turn.CommandReceivedAt = At(action.ReceivedAt.Value);
+            yield return new EvidenceRecord { C09 = turn };
+        }
         if (action.Skill is { } skill)
-            Add(
-                "C02",
-                action.EndedAt,
-                new
+        {
+            var cast = new C02Record
+            {
+                RunId = runId,
+                CombatId = combatId,
+                HeroId = command.HeroId,
+                PlayerId = command.PlayerId,
+                StreamSeq = ++skills,
+                OccurredAt = command.OccurredAt,
+                ActionSeq = seq,
+                TurnSeq = command.TurnSeq,
+                ActorFighterId = command.ActorFighterId,
+                CommandId = command.CommandId,
+                SkillId = command.SkillId,
+                SkillCode = skill.Code,
+                SkillVersion = StableId(
+                    FormattableString.Invariant(
+                        $"skill:{skill.Code}:{skill.Target}:{skill.Power}:{skill.ManaCost}"
+                    )
+                ),
+                TargetMode = Code(skill.Target),
+                Category = skill.Target switch
                 {
-                    ActionSeq = seq,
-                    TurnSeq = action.Turn,
-                    ActorFighterId = action.ActorId,
-                    action.CommandId,
-                    SkillId = skillId,
-                    SkillCode = skill.Code,
-                    SkillVersion = "1",
-                    TargetMode = Code(skill.Target),
-                    Category = skill.Target switch
+                    AbilityTarget.Self => "defend",
+                    AbilityTarget.SingleAlly => "heal",
+                    _ => "damage",
+                },
+                Power = skill.Power,
+                ManaSpent = command.ManaSpent,
+                Targets =
+                {
+                    targets.Select(e => new ActionTarget
                     {
-                        AbilityTarget.Self => "defend",
-                        AbilityTarget.SingleAlly => "heal",
-                        _ => "damage",
-                    },
-                    skill.Power,
-                    ManaSpent = mana,
-                    Targets = targets.Select(e => new
-                    {
-                        TargetFighterId = e.TargetId,
+                        TargetFighterId = e.TargetId.ToString(),
                         Resolution = Resolution(e),
                     }),
                 },
-                actor
-            );
+            };
+            yield return new EvidenceRecord { C02 = cast };
+        }
         if (action.Item is { } item)
-            Add(
-                "C04",
-                action.EndedAt,
-                new
-                {
-                    ActionSeq = seq,
-                    TurnSeq = action.Turn,
-                    ActorFighterId = action.ActorId,
-                    TargetFighterId = action.ActorId,
-                    action.CommandId,
-                    ActionId = action.CommandId,
-                    UseId = action.CommandId,
-                    RunItemId = item.ItemId,
-                    ItemDefinitionId = item.DefinitionId,
-                    Quantity = 1,
-                    AppliedAt = action.EndedAt.UtcDateTime,
-                },
-                actor
-            );
-    }
-
-    private void Turn(ResolvedAction action, CombatFighterRecord actor, int seq)
-    {
-        string resolution = action.Kind == FightActionType.Pass ? "pass" : "action";
-        Add(
-            "C09",
-            action.EndedAt,
-            new
+        {
+            var use = new C04Record
             {
+                RunId = runId,
+                CombatId = combatId,
+                HeroId = command.HeroId,
+                PlayerId = command.PlayerId,
+                StreamSeq = ++uses,
+                OccurredAt = command.OccurredAt,
                 ActionSeq = seq,
-                TurnSeq = action.Turn,
-                ActorFighterId = action.ActorId,
-                StartedAt = action.StartedAt.UtcDateTime,
-                CommandReceivedAt = action.ReceivedAt?.UtcDateTime,
-                EndedAt = action.EndedAt.UtcDateTime,
-                Resolution = action.Automatic ? "timeout" : resolution,
-            },
-            actor
-        );
+                TurnSeq = command.TurnSeq,
+                ActorFighterId = command.ActorFighterId,
+                TargetFighterId = command.ActorFighterId,
+                CommandId = command.CommandId,
+                ActionId = command.CommandId,
+                UseId = command.CommandId,
+                RunItemId = item.ItemId.ToString(),
+                Quantity = 1,
+            };
+            if (item.DefinitionId.HasValue)
+                use.ItemDefinitionId = item.DefinitionId.Value.ToString();
+            if (action.DebitAppliedAt.HasValue)
+                use.AppliedAt = At(action.DebitAppliedAt.Value);
+            if (action.ConfirmedAt.HasValue)
+                use.ConfirmedAt = At(action.ConfirmedAt.Value);
+            yield return new EvidenceRecord { C04 = use };
+        }
     }
 
-    private void Effect(ResolvedEffect effect, int seq)
+    private C08Record Effect(ResolvedEffect effect, uint seq)
     {
         var action = history.Actions[effect.ActionSeq - 1];
+        var actor = fighters[action.ActorId];
         var target = fighters[effect.TargetId];
         var result = effect.Outcome;
-        Add(
-            "C08",
-            effect.At,
-            new
-            {
-                EffectSeq = seq,
-                effect.ActionSeq,
-                TurnSeq = effect.Turn,
-                SourceFighterId = action.ActorId,
-                TargetFighterId = effect.TargetId,
-                TargetHeroId = target.Type == FighterType.Hero ? target.ExternalId : (Guid?)null,
-                SourceKind = effect.SourceEffectSeq.HasValue ? "periodic" : Kind(action.Kind),
-                effect.SourceEffectSeq,
-                result.Kind,
-                EffectCode = result.Code,
-                Resolution = Resolution(effect),
-                result.Amount,
-                HpBefore = effect.Before.Hp,
-                HpAfter = effect.After.Hp,
-                HpMax = target.MaxHp,
-                ManaBefore = effect.Before.Mana,
-                ManaAfter = effect.After.Mana,
-                ManaMax = target.MaxMana,
-                result.Critical,
-                CritEligible = result.Kind == "damage" && !result.Dodged,
-                DodgeEligible = result.Kind == "damage",
-                effect.Before.Defending,
-                result.RawAmount,
-                result.AfterDefense,
-                result.BeforeGuard,
-                result.HealPotential,
-                CausedKo = effect.Before.Hp > 0 && effect.After.Hp == 0,
-            },
-            fighters[action.ActorId]
-        );
-    }
-
-    private void Close()
-    {
-        var closure = new JsonObject
+        var row = new C08Record
         {
-            ["revision"] = 1,
-            ["fighter_count"] = fighters.Count,
-            ["complete"] =
-                history.Actions.Count == combat.Turn
-                && history.Actions.Count > 0
-                && !history.Incomplete,
+            RunId = runId,
+            CombatId = combatId,
+            StreamSeq = seq,
+            OccurredAt = At(effect.At),
+            EffectSeq = seq,
+            ActionSeq = (uint)effect.ActionSeq,
+            TurnSeq = (uint)effect.Turn,
+            SourceFighterId = action.ActorId.ToString(),
+            TargetFighterId = effect.TargetId.ToString(),
+            SourceKind = effect.SourceEffectSeq.HasValue ? "periodic" : Kind(action.Kind),
+            Kind = result.Kind,
+            EffectCode = result.Code,
+            Resolution = Resolution(effect),
+            Amount = (uint)result.Amount,
+            HpBefore = (uint)effect.Before.Hp,
+            HpAfter = (uint)effect.After.Hp,
+            HpMax = (uint)target.MaxHp,
+            ManaBefore = (uint)effect.Before.Mana,
+            ManaAfter = (uint)effect.After.Mana,
+            ManaMax = (uint)target.MaxMana,
+            Critical = result.Critical,
+            CritEligible = result.Kind == "damage" && !result.Dodged,
+            DodgeEligible = result.Kind == "damage",
+            Defending = effect.Before.Defending,
+            CausedKo = effect.Before.Hp > 0 && effect.After.Hp == 0,
         };
-        foreach (
-            var (stream, kind) in new[]
-            {
-                ("C01", "start"),
-                ("C07", "action"),
-                ("C02", "skill"),
-                ("C04", "item_use"),
-                ("C08", "effect"),
-                ("C09", "turn"),
-            }
-        )
+        if (actor.Type == FighterType.Hero)
         {
-            int count = counts.GetValueOrDefault(stream);
-            closure[kind + "_count"] = count;
-            closure["first_" + kind + "_seq"] = count > 0 ? 1 : 0;
-            closure["last_" + kind + "_seq"] = count;
+            row.HeroId = actor.ExternalId.ToString();
+            row.PlayerId = actor.OwnerPlayerId!.Value.ToString();
         }
-        Add("C10", combat.EndedAt!.Value, closure);
+        if (target.Type == FighterType.Hero)
+            row.TargetHeroId = target.ExternalId.ToString();
+        if (effect.SourceEffectSeq is int source)
+            row.SourceEffectSeq = (uint)source;
+        if (result.RawAmount is int raw)
+            row.RawAmount = (uint)raw;
+        if (result.AfterDefense is int defense)
+            row.AfterDefense = (uint)defense;
+        if (result.BeforeGuard is int guard)
+            row.BeforeGuard = (uint)guard;
+        if (result.HealPotential is int potential)
+            row.HealPotential = (uint)potential;
+        return row;
     }
 
-    private void Add(
-        string stream,
-        DateTimeOffset at,
-        object fields,
-        CombatFighterRecord? actor = null
-    )
+    private C10Record Close()
     {
-        var row = fields as JsonObject ?? JsonSerializer.SerializeToNode(fields, Wire)!.AsObject();
-        row["event"] = stream;
-        counts[stream] = counts.GetValueOrDefault(stream) + 1;
-        row["stream_seq"] = counts[stream];
-        row["occurred_at"] = at.UtcDateTime;
-        row["run_id"] = combat.RunId;
-        row["combat_id"] = combat.CombatId;
-        if (actor?.Type == FighterType.Hero)
+        var (expected, verified) = CombatEffectAudit.Verify(combat, history);
+        uint actions = (uint)history.Actions.Count;
+        uint effects = (uint)history.Effects.Count;
+        return new C10Record
         {
-            row["hero_id"] = actor.ExternalId;
-            row["player_id"] = actor.OwnerPlayerId!.Value;
-        }
-        records.Add(row);
+            RunId = runId,
+            CombatId = combatId,
+            StreamSeq = 1,
+            OccurredAt = At(combat.EndedAt!.Value),
+            Revision = 1,
+            FighterCount = (uint)fighters.Count,
+            Complete =
+                actions == combat.Turn
+                && actions > 0
+                && verified
+                && history.RulesetVersion.HasValue,
+            EffectsVerified = verified,
+            ExpectedEffectCount = (uint)expected,
+            StartCount = 1,
+            FirstStartSeq = 1,
+            LastStartSeq = 1,
+            ActionCount = actions,
+            FirstActionSeq = First(actions),
+            LastActionSeq = actions,
+            SkillCount = skills,
+            FirstSkillSeq = First(skills),
+            LastSkillSeq = skills,
+            ItemUseCount = uses,
+            FirstItemUseSeq = First(uses),
+            LastItemUseSeq = uses,
+            EffectCount = effects,
+            FirstEffectSeq = First(effects),
+            LastEffectSeq = effects,
+            TurnCount = turns,
+            FirstTurnSeq = First(turns),
+            LastTurnSeq = turns,
+        };
     }
+
+    private static uint First(uint count) => count == 0 ? 0u : 1u;
+
+    private static Timestamp At(DateTimeOffset time) => Timestamp.FromDateTimeOffset(time);
 
     private static string Kind(FightActionType kind) =>
         kind == FightActionType.Ability ? "skill" : Code(kind);
@@ -332,6 +402,6 @@ public sealed class CombatEvidence
     private static string Resolution(ResolvedEffect e) => e.Outcome.Dodged ? "dodged" : "applied";
 
     // Dungeon uses this same key encoding for rooms. IDs never include mutable display names.
-    private static Guid StableId(string key) =>
-        new(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16));
+    private static string StableId(string key) =>
+        new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16)).ToString("D");
 }

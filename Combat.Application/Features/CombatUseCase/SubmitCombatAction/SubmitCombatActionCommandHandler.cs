@@ -84,7 +84,7 @@ public sealed class SubmitCombatActionCommandHandler(
             if (!isReplay && action.Type == Combat.Domain.Enums.FightActionType.Item)
             {
                 Fighter actor = combat.ValidateConsumableUse(action, now);
-                remainingQuantity = await inventory.ConsumeAsync(
+                var debit = await inventory.ConsumeAsync(
                     actor.ExternalId,
                     combat.RunId,
                     action.ItemId!.Value,
@@ -93,6 +93,13 @@ public sealed class SubmitCombatActionCommandHandler(
                     request.CallerPlayerId,
                     cancellationToken
                 );
+                remainingQuantity = debit.RemainingQuantity;
+                // Keep the accepted turn time: a slow RPC cannot turn a confirmed debit into a timeout.
+                action = action with
+                {
+                    DebitAppliedAt = debit.AppliedAt,
+                    ConfirmedAt = clock.UtcNow,
+                };
             }
             events = combat.Submit(action, dice, now, remainingQuantity);
         }

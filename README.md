@@ -257,3 +257,8 @@ connection; it is never reset itself.
 6. Enable auto-merge on the repository; the back-merge workflow uses it.
 7. Rename the `Combat.*` projects to your service name, and update `/k:` and
    `/o:` in `.github/workflows/sonar.yaml`.
+
+
+### Combat evidence
+
+See [Preuves de combat](docs/combat-evidence.md) for proof validation, collection contracts, routing and replay. The development Docker build uses the named contexts `player-contracts`, `dungeon-contracts`, `reward-contracts` and `leaderboard-contracts` pointing to the matching repository roots. The exact prerelease versions in `Combat.Infrastructure.csproj` must be available before a CI restore.

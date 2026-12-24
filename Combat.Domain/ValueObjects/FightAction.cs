@@ -14,4 +14,6 @@ public sealed record FightAction(
 )
 {
     public DateTimeOffset? ReceivedAt { get; init; }
+    public DateTimeOffset? DebitAppliedAt { get; init; }
+    public DateTimeOffset? ConfirmedAt { get; init; }
 }

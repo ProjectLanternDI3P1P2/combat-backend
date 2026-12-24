@@ -38,10 +38,10 @@ public class FallbackCombatInventoryClientTests
             .Setup(client =>
                 client.ConsumeAsync(hero, _runId, item, command, combat, player, token)
             )
-            .ReturnsAsync(2);
+            .ReturnsAsync(new InventoryDebit(2, DateTimeOffset.UnixEpoch));
         (await CreateClient().ConsumeAsync(hero, _runId, item, command, combat, player, token))
             .Should()
-            .Be(2);
+            .Be(new InventoryDebit(2, DateTimeOffset.UnixEpoch));
     }
 
     [Fact]

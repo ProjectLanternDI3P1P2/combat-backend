@@ -15,7 +15,7 @@ public sealed class RewardsInventoryClient(
     IConfiguration configuration
 ) : ICombatInventoryClient
 {
-    public async Task<int> ConsumeAsync(
+    public async Task<InventoryDebit> ConsumeAsync(
         Guid heroId,
         Guid runId,
         Guid itemId,
@@ -53,7 +53,7 @@ public sealed class RewardsInventoryClient(
                     heroId,
                     ["Reward confirmed a different combat item use."]
                 );
-            return reply.RemainingQuantity;
+            return new InventoryDebit(reply.RemainingQuantity, reply.AppliedAt?.ToDateTimeOffset());
         }
         catch (RpcException exception)
             when (exception.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded)

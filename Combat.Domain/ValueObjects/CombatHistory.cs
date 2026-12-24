@@ -10,6 +10,7 @@ namespace Combat.Domain.ValueObjects;
 /// </summary>
 public sealed class CombatHistory
 {
+    public uint? RulesetVersion { get; init; }
     public string? RoomKey { get; init; }
     public DateTimeOffset TurnStartedAt { get; set; }
     public bool Incomplete { get; set; }
@@ -40,6 +41,8 @@ public sealed class CombatHistory
             )
             {
                 ReceivedAt = automatic ? null : action.ReceivedAt ?? at,
+                DebitAppliedAt = action.DebitAppliedAt,
+                ConfirmedAt = action.ConfirmedAt,
                 Skill = ability,
                 ManaBefore = actor.CurrentMana,
                 Item =
@@ -95,6 +98,8 @@ public sealed record ResolvedAction(
 )
 {
     public DateTimeOffset? ReceivedAt { get; init; }
+    public DateTimeOffset? DebitAppliedAt { get; init; }
+    public DateTimeOffset? ConfirmedAt { get; init; }
     public FighterAbility? Skill { get; init; }
     public FighterItem? Item { get; init; }
     public int ManaBefore { get; init; }
