@@ -44,7 +44,7 @@ GUID partagé correspond aux seize premiers octets du SHA-256 de
   La régénération est actuellement le seul effet périodique qui modifie les PV.
 - Une clôture incomplète ou un trou de séquence suspend les métriques du flux
   concerné. Ni le lot ni ses lignes ne donnent directement de points de boss.
-  Les preuves D04, R18 en cas de victoire et C05 gardent cette fonction.
+  Les preuves D04, R18 en cas de victoire réelle et C05 gardent cette fonction.
 
 Les tests d’intégration utilisent `COMBAT_TEST_DATABASE_CONNECTION` et
 `COMBAT_TEST_RABBITMQ_CONNECTION`. Ils vérifient le rechargement au milieu
@@ -55,17 +55,21 @@ d’un héros et la reprise de publication après un défaut de routage.
 
 La migration `PublishBestiary` prend un premier instantané des définitions effectivement présentes. La version 1 des anciens C05 reste sans dénominateur historique. À partir de 2, la version est celle en vigueur au démarrage du combat, y compris si sa validation arrive après une nouvelle publication. Les versions se suivent dans l’ordre de `valid_from` en UTC. Une suppression du dernier monstre ferme la version précédente et laisse le taux de collection indéfini.
 
-Les changements d’identifiant, de classe et de population dans `MonsterDefinitions` déclenchent un instantané à la fin de la transaction. Un import groupé ne publie que son résultat final. La migration `CombatReliability` versionne aussi les changements de `combat_generated_roles`, initialisée avec `Ordinary` et `Boss` pour les rencontres effectivement générées par Dungeon. Les définitions `SubBoss` restent visibles et inaccessibles. Ajouter ce rôle dans la table seulement lors de l’activation correspondante du générateur Dungeon. L’instantané contient les types jamais rencontrés. Le nom et le réglage de la puissance ne changent pas le dénominateur.
+Les changements d’identifiant, de classe et de population dans `MonsterDefinitions` déclenchent un instantané à la fin de la transaction. Un import groupé ne publie que son résultat final. Par défaut, seuls `Ordinary` et `Boss` sont accessibles, conformément aux rencontres effectivement générées par Dungeon. Les définitions `SubBoss` restent visibles et inaccessibles. La table `combat_generated_roles(role, enabled)`, vide après migration, versionne les dérogations à ces règles. N’y inscrire `('SubBoss', true)` que lorsque Dungeon génère ce rôle. Supprimer une dérogation rétablit la règle par défaut. L’instantané contient les types jamais rencontrés. Le nom et le réglage de la puissance ne changent pas le dénominateur.
 
 Le worker publie `combat.bestiary-published.v1` sur `combat.events`, en Protobuf, avec `typed_context` au champ 41. Le message C11 contient `version`, `valid_from` et `monsters`. Chaque entrée donne `monster_type_id`, `rank`, `eligibility` et `accessible`. Les confirmations du broker, les identifiants stables et les verrous sur les versions en attente permettent un rejeu sans changer la date ou le message. Si le catalogue ne change pas, aucune nouvelle version n’est publiée.
 
 ## Contrôles de clôture et attribution
 
-Le moteur fige `CombatInstance.RulesetVersion` au démarrage. Toute modification des règles de résolution ou du choix de cible doit incrémenter cette version. Les historiques sans version restent incomplets. C01 et C05 signalent tout recours au secours simulé de Player ou de Reward. C06 transmet à Dungeon le début et la provenance, y compris si le combat se termine avant la réponse à sa création. L’acceptation D04 doit concorder avec les PV, le mana, l’heure, les participants et les ennemis vaincus lorsqu’ils sont présents. Les anciennes acceptations sans ces champs restent lisibles.
+Le moteur fige `CombatInstance.RulesetVersion` au démarrage. Toute modification des règles de résolution ou du choix de cible doit incrémenter cette version. Les historiques sans version restent incomplets. Combat conserve la provenance des données de secours de Player et de Reward dans son état initial. C06 transmet à Dungeon le début et la provenance, y compris si le combat se termine avant la réponse à sa création. L’acceptation D04 doit concorder avec les PV, le mana, l’heure, les participants et les ennemis vaincus lorsqu’ils sont présents. Les anciennes acceptations sans ces champs restent lisibles.
 
 C10 compare la séquence des effets au journal des événements du moteur et aux effets prévus par les objets, y compris ceux sans animation. Le contrôle rejoue les variations de PV et de mana depuis C01, vérifie les cibles des attaques de zone, les sources périodiques et les états finaux. `expected_effect_count` provient de ces sources indépendantes du nombre de C08. Un écart rend `effects_verified` et `complete` faux, même si les PV sont remontés au maximum. Le résultat C05 conserve sa propre preuve.
 
-Reward traite D04 pour distribuer le butin ennemi via `GrantEnemyLoot`. Combat envoie le résultat à Dungeon et attend R18 pour confirmer la victoire. Il ne distribue aucun second gain.
+Reward traite D04 pour distribuer le butin ennemi via `GrantEnemyLoot`. Combat envoie le résultat à Dungeon et attend R18 pour confirmer une victoire réelle. Il ne distribue aucun second gain.
+
+Une victoire simulée ne donne droit à aucune récompense. Combat vérifie puis acquitte D04 sans créer de ligne en attente de R18 et sans publier C05 ni le lot C01–C10. La provenance locale protège également les combats simulés dont le D04 historique ne porte aucun marqueur. Un R18 inattendu est rejeté. Une défaite simulée ne requiert aucune confirmation de Reward. Ses messages C01 et C05 portent `is_simulated=true` pour permettre leur exclusion.
+
+Dungeon sérialise l’acceptation d’un résultat avec l’abandon collectif. Un rapport encore inédit à la clôture reçoit le statut terminal, sans création de D04. Les preuves acceptées avant la clôture conservent leurs identifiants et restent publiables après celle-ci.
 
 ## Déploiement et reprise
 

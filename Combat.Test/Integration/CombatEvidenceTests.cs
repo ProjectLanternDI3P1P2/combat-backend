@@ -282,6 +282,9 @@ public sealed partial class CombatProofTests
         wrong.IsSimulated = true;
         (await StoreAsync(wrong)).Should().BeFalse();
         wrong = accepted.Clone();
+        wrong.ClearIsSimulated();
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong = accepted.Clone();
         wrong.DefeatedMonsters[0].IsBoss = true;
         (await StoreAsync(wrong)).Should().BeFalse();
         wrong = accepted.Clone();
@@ -292,17 +295,33 @@ public sealed partial class CombatProofTests
         (await StoreAsync(accepted)).Should().BeTrue();
     }
 
-    [Fact]
-    public async Task SimulatedSnapshots_AreFlaggedInBothCompletionAndEvidence()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SimulatedVictory_AcknowledgesDungeonWithoutWaitingForOrAcceptingRewards(
+        bool hasMarker
+    )
     {
-        var (_, accepted, reward) = await PlayAsync();
+        var (_, accepted, reward) = await PlayAsync(simulated: true);
         await using var db = Context();
-        var combat = await db.CombatInstances.Include(c => c.Fighters).SingleAsync(token);
-        combat.Fighters.First(f => f.Type == FighterType.Hero).IsFromMockedData = true;
-        await db.SaveChangesAsync(token);
-        accepted.IsSimulated = true;
+        accepted.IsSimulated = false;
+        (await StoreAsync(accepted)).Should().BeFalse();
+        if (hasMarker)
+            accepted.IsSimulated = true;
+        else
+            accepted.ClearIsSimulated();
         (await StoreAsync(accepted)).Should().BeTrue();
-        (await StoreAsync(reward)).Should().BeTrue();
+        (await StoreAsync(accepted)).Should().BeTrue();
+        (await db.CombatProofs.AnyAsync(token)).Should().BeFalse();
+        (await StoreAsync(reward)).Should().BeFalse();
+        (await db.CombatProofs.AnyAsync(token)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SimulatedDefeat_PreservesProvenanceWithoutAnyReward()
+    {
+        var (_, accepted, _) = await PlayAsync(instantLoss: true, simulated: true);
+        (await StoreAsync(accepted)).Should().BeTrue();
         var proof = await ProofAsync();
         GameEventEnvelope
             .Parser.ParseFrom(proof.Payload)
@@ -317,7 +336,8 @@ public sealed partial class CombatProofTests
 
     private async Task<(CombatInstance, CombatResolved, CombatRewardsConfirmed)> PlayAsync(
         bool instantLoss = false,
-        bool orphanedTick = false
+        bool orphanedTick = false,
+        bool simulated = false
     )
     {
         var now = DateTimeOffset.FromUnixTimeSeconds(1770000000);
@@ -369,7 +389,7 @@ public sealed partial class CombatProofTests
                     ]
                     : [],
             },
-            false,
+            simulated,
             FighterVisual.Hero("warrior", 1, "bob", 1)
         );
         hero.AssignOwner(Guid.NewGuid());
@@ -514,7 +534,7 @@ public sealed partial class CombatProofTests
             ResolutionSeq = 1,
             TimeOrigin = "combat",
             CombatStartedAt = Timestamp.FromDateTimeOffset(fight.StartedAt),
-            IsSimulated = false,
+            IsSimulated = simulated,
             CombatEndedAt = end,
             OccurredAt = end,
             Won = !instantLoss,
@@ -531,7 +551,7 @@ public sealed partial class CombatProofTests
                 },
             },
         };
-        if (!instantLoss)
+        if (!instantLoss && !simulated)
             accepted.DefeatedMonsters.Add(
                 monsters.Select(m => new DefeatedMonster { ElementId = m.ExternalId.ToString() })
             );

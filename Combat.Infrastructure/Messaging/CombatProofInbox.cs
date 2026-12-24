@@ -50,6 +50,11 @@ public sealed class CombatProofInbox(CombatDbContext db, IOptions<RabbitMqOption
         )
             return false;
 
+        // Reward never confirms a simulated victory. Acknowledge a matching D04
+        // without opening an inbox row. No R18 can turn this fight into a score.
+        if (combat.Result == Result.Victory && combat.Fighters.Any(f => f.IsFromMockedData))
+            return delivery.Acceptance is { } simulated && Matches(combat, simulated);
+
         var row = await db.CombatProofs.SingleOrDefaultAsync(p => p.CombatId == combatId, token);
         if (row is null)
         {
@@ -271,9 +276,9 @@ public sealed class CombatProofInbox(CombatDbContext db, IOptions<RabbitMqOption
 
     private static bool MatchesDefeatedMonsters(CombatInstanceRecord combat, CombatResolved result)
     {
+        if (!result.Won || !result.HasIsSimulated || result.IsSimulated)
+            return result.DefeatedMonsters.Count == 0;
         if (result.DefeatedMonsters.Count == 0)
-            return !result.Won || (!result.HasIsSimulated && result.CombatStartedAt is null);
-        if (!result.Won)
             return false;
         var defeated = combat
             .Fighters.Where(f =>
