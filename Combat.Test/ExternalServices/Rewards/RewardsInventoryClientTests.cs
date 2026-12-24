@@ -7,13 +7,16 @@ using Grpc.Core;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using Reward.Contracts.V1;
+using Timestamp = Google.Protobuf.WellKnownTypes.Timestamp;
 
 namespace Combat.Test.ExternalServices.Rewards;
 
 public class RewardsInventoryClientTests
 {
-    [Fact]
-    public async Task Consume_ReturnsRewardsQuantityAndSendsCommandAsIdempotencyKey()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Consume_ReturnsRewardsQuantityAndSendsCommandAsIdempotencyKey(bool legacy)
     {
         Guid hero = Guid.NewGuid(),
             run = Guid.NewGuid(),
@@ -22,6 +25,9 @@ public class RewardsInventoryClientTests
             player = Guid.NewGuid(),
             command = Guid.NewGuid();
         var token = TestContext.Current.CancellationToken;
+        var appliedAt = legacy
+            ? null
+            : Timestamp.FromDateTimeOffset(DateTimeOffset.FromUnixTimeSeconds(1770000000));
         var rpc = new Mock<RewardCombatService.RewardCombatServiceClient>(MockBehavior.Strict);
         rpc.Setup(c =>
                 c.ConsumeCombatConsumableAsync(
@@ -42,14 +48,21 @@ public class RewardsInventoryClientTests
             )
             .Returns(
                 ConsumeReply(
-                    Task.FromResult(new ConsumeCombatConsumableReply { RemainingQuantity = 4 })
+                    Task.FromResult(
+                        new ConsumeCombatConsumableReply
+                        {
+                            RemainingQuantity = 4,
+                            AppliedAt = appliedAt,
+                        }
+                    )
                 )
             );
         var client = new RewardsInventoryClient(rpc.Object, new ConfigurationBuilder().Build());
 
-        int remaining = await client.ConsumeAsync(hero, run, stack, command, combat, player, token);
+        var debit = await client.ConsumeAsync(hero, run, stack, command, combat, player, token);
 
-        remaining.Should().Be(4);
+        debit.RemainingQuantity.Should().Be(4);
+        debit.AppliedAt.Should().Be(appliedAt?.ToDateTimeOffset());
     }
 
     [Theory]

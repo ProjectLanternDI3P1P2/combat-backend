@@ -73,11 +73,17 @@ maps its response, and applies the configurable `Grpc:Player:TimeoutSeconds` dea
 `Combat.Contracts` has an independent release line. A change outside
 `Combat.Contracts/` never releases the package. When a contract release is made,
 release-please creates a `contracts-vN.0.0` tag and `publish-contracts.yaml`
-publishes the matching NuGet package to GitHub Packages. The contract number used
-by consumers is therefore V1, V2, V3, and so on; minor and patch contract package
-versions are deliberately never generated. A consuming repository configures its
-NuGet source as `https://nuget.pkg.github.com/<organisation>/index.json` and pins a
-released `Combat.Contracts` version.
+publishes the matching stable NuGet package to GitHub Packages. Each release
+increments the major version.
+
+An internal PR targeting `dev` that changes contract sources gets a preview
+such as `X.0.0-pr42.7` and a comment with the exact NuGet pin. To try a producer
+PR in this repository, run **Update contract dependencies** on `dev` with
+`<Producer>.Contracts#<PR number>` in the preview input. The default is a dry run.
+Consumers with preview pins on `dev` get an automated update PR when the target
+stable package is published. Normal CI and review still apply.
+See the [shared contract guide](https://github.com/ProjectLanternDI3P1P2/leaderboard-backend/blob/15828e69b3aaa21cdb45ad502e3fe0d604f66939/docs/contract-lifecycle.md)
+for release matching, local Compose and retention safeguards.
 
 The package page appears after the first release. To let a consuming repository's
 GitHub Actions workflow restore the package without a personal token, grant that
@@ -257,3 +263,8 @@ connection; it is never reset itself.
 6. Enable auto-merge on the repository; the back-merge workflow uses it.
 7. Rename the `Combat.*` projects to your service name, and update `/k:` and
    `/o:` in `.github/workflows/sonar.yaml`.
+
+
+### Combat evidence
+
+See [Preuves de combat](docs/combat-evidence.md) for proof validation, collection contracts, routing and replay. The development Docker build uses the named contexts `player-contracts`, `dungeon-contracts`, `reward-contracts` and `leaderboard-contracts` pointing to the matching repository roots. The exact prerelease versions in `Combat.Infrastructure.csproj` must be available before a CI restore.

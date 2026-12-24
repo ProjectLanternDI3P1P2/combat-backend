@@ -5,16 +5,26 @@ using Combat.Domain.Exceptions;
 using Combat.Domain.Services;
 using Combat.Domain.ValueObjects;
 using Combat.Infrastructure.Messaging;
-using Combat.Infrastructure.Messaging.Evidence;
 using Combat.Infrastructure.Persistence.Repositories;
 using FluentAssertions;
 using Google.Protobuf.WellKnownTypes;
+using Leaderboard.Contracts.Collection.V1;
+using Microsoft.EntityFrameworkCore;
+using Progression.Combat.V1;
 using Reward.Contracts.Events.V1;
 
 namespace Combat.Test.Integration;
 
 public sealed partial class CombatProofTests
 {
+    private static JsonDocument Rows(GameEventEnvelope envelope)
+    {
+        envelope.EvidenceBatch.Should().BeNull();
+        GameEventContract.Validate(envelope).Should().BeEmpty();
+        var rows = envelope.TypedEvidence.Records.Select(CollectionRecords.WriteEvidence);
+        return JsonDocument.Parse("[" + string.Join(",", rows) + "]");
+    }
+
     private sealed class Dice(bool dodge = false) : IDice
     {
         public int Between(int low, int high) =>
@@ -37,14 +47,16 @@ public sealed partial class CombatProofTests
         var envelope = GameEventEnvelope.Parser.ParseFrom(proof.EvidencePayload);
         envelope.EventType.Should().Be("combat.evidence-batch");
         envelope.CausationId.Should().Be(proof.MessageId.ToString());
-        var batch = envelope.EvidenceBatch;
+        var batch = envelope.TypedEvidence;
         batch.HeroId.Should().Be(accepted.Participants.Single().HeroId);
         batch.CombatId.Should().Be(fight.CombatId.ToString());
-        using var json = JsonDocument.Parse(batch.RecordsJson);
+        using var json = Rows(envelope);
         var rows = json
             .RootElement.EnumerateArray()
             .ToLookup(e => e.GetProperty("event").GetString()!);
         var start = rows["C01"].Single();
+        start.GetProperty("is_simulated").GetBoolean().Should().BeFalse();
+        start.GetProperty("ruleset_version").GetUInt32().Should().Be(CombatInstance.RulesetVersion);
         start.GetProperty("room_key").GetString().Should().Be("f2/corridor");
         start.GetProperty("room_id").GetGuid().Should().NotBeEmpty();
         var fighters = start.GetProperty("fighters").EnumerateArray().ToArray();
@@ -77,6 +89,15 @@ public sealed partial class CombatProofTests
             .Should()
             .Be(TimeSpan.FromMilliseconds(500));
         var item = rows["C04"].Single();
+        var resolved = item.GetProperty("occurred_at").GetDateTimeOffset();
+        item.GetProperty("applied_at")
+            .GetDateTimeOffset()
+            .Should()
+            .Be(resolved.AddMilliseconds(120));
+        item.GetProperty("confirmed_at")
+            .GetDateTimeOffset()
+            .Should()
+            .Be(resolved.AddMilliseconds(150));
         item.GetProperty("use_id")
             .GetGuid()
             .Should()
@@ -104,11 +125,14 @@ public sealed partial class CombatProofTests
         effects.Any(e => e.GetProperty("defending").GetBoolean()).Should().BeTrue();
         var area = rows["C02"]
             .Single(e => e.GetProperty("target_mode").GetString() == "all_enemies");
+        area.GetProperty("skill_version").GetGuid().Should().NotBeEmpty();
         area.GetProperty("targets").GetArrayLength().Should().Be(3);
         area.GetProperty("mana_spent").GetInt32().Should().Be(10);
         actions.Sum(a => a.GetProperty("mana_spent").GetInt32()).Should().Be(15);
 
         var close = rows["C10"].Single();
+        close.GetProperty("effects_verified").GetBoolean().Should().BeTrue();
+        close.GetProperty("expected_effect_count").GetInt32().Should().Be(rows["C08"].Count());
         close.GetProperty("complete").GetBoolean().Should().BeTrue();
         foreach (
             var (stream, kind) in new[]
@@ -139,12 +163,14 @@ public sealed partial class CombatProofTests
         var (_, accepted, _) = await PlayAsync(instantLoss: true);
         (await StoreAsync(accepted)).Should().BeTrue();
         var envelope = GameEventEnvelope.Parser.ParseFrom((await ProofAsync()).EvidencePayload);
-        using var json = JsonDocument.Parse(envelope.EvidenceBatch.RecordsJson);
+        using var json = Rows(envelope);
         var rows = json
             .RootElement.EnumerateArray()
             .ToLookup(e => e.GetProperty("event").GetString()!);
         rows["C01"].Single().GetProperty("room_key").GetString().Should().Be("f2/r0");
         var close = rows["C10"].Single();
+        close.GetProperty("effects_verified").GetBoolean().Should().BeTrue();
+        close.GetProperty("expected_effect_count").GetInt32().Should().Be(rows["C08"].Count());
         close.GetProperty("complete").GetBoolean().Should().BeTrue();
         close.GetProperty("action_count").GetInt32().Should().Be(1);
         foreach (var kind in new[] { "skill", "item_use", "turn" })
@@ -171,16 +197,147 @@ public sealed partial class CombatProofTests
         (await StoreAsync(accepted)).Should().BeTrue();
         (await StoreAsync(reward)).Should().BeTrue();
         var envelope = GameEventEnvelope.Parser.ParseFrom((await ProofAsync()).EvidencePayload);
-        using var json = JsonDocument.Parse(envelope.EvidenceBatch.RecordsJson);
+        using var json = Rows(envelope);
         var closure = json
             .RootElement.EnumerateArray()
             .Single(row => row.GetProperty("event").GetString() == "C10");
         closure.GetProperty("complete").GetBoolean().Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("damage")]
+    [InlineData("heal")]
+    [InlineData("dodge")]
+    [InlineData("buff")]
+    [InlineData("chain")]
+    [InlineData("mana")]
+    public async Task BeforeClosure_CorruptEffectsCannotProveAbsenceOfDamageOrHealing(string fault)
+    {
+        var (_, accepted, reward) = await PlayAsync();
+        await using var db = Context();
+        var combat = await db.CombatInstances.SingleAsync(token);
+        var history = JsonSerializer.Deserialize<CombatHistory>(
+            combat.HistoryJson!,
+            JsonSerializerOptions.Web
+        )!;
+        int expected = history.Effects.Count;
+        if (fault is "chain" or "mana")
+        {
+            var first = history.Effects[0];
+            history.Effects[0] = first with
+            {
+                Before =
+                    fault == "chain"
+                        ? first.Before with
+                        {
+                            Hp = first.Before.Hp - 1,
+                        }
+                        : first.Before with
+                        {
+                            Mana = first.Before.Mana - 1,
+                        },
+            };
+        }
+        else
+        {
+            var missing = history.Effects.First(e =>
+                fault switch
+                {
+                    "dodge" => e.Outcome.Dodged,
+                    "damage" => e.Outcome.Kind == "damage" && e.Outcome.Amount > 0,
+                    "heal" => e.Outcome.Kind == "heal" && e.After.Hp == 100,
+                    _ => e.Outcome.Kind == "buff",
+                }
+            );
+            history.Effects.Remove(missing);
+        }
+        combat.HistoryJson = JsonSerializer.Serialize(history, JsonSerializerOptions.Web);
+        await db.SaveChangesAsync(token);
+        (await StoreAsync(accepted)).Should().BeTrue();
+        (await StoreAsync(reward)).Should().BeTrue();
+        var proof = await ProofAsync();
+        proof.Payload.Should().NotBeEmpty();
+        var envelope = GameEventEnvelope.Parser.ParseFrom(proof.EvidencePayload);
+        var closure = envelope.TypedEvidence.Records.Last().C10;
+        closure.Complete.Should().BeFalse();
+        closure.EffectsVerified.Should().BeFalse();
+        closure.ExpectedEffectCount.Should().Be((uint)expected);
+        closure.EffectCount.Should().Be((uint)history.Effects.Count);
+    }
+
+    [Fact]
+    public async Task DungeonRoster_RejectsContradictoryEndStateTimeProvenanceAndLoot()
+    {
+        var (_, accepted, _) = await PlayAsync();
+        var wrong = accepted.Clone();
+        wrong.Participants[0].HpEnd++;
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong = accepted.Clone();
+        wrong.Participants[0].ManaEnd++;
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong = accepted.Clone();
+        wrong.CombatStartedAt.Seconds++;
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong = accepted.Clone();
+        wrong.IsSimulated = true;
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong = accepted.Clone();
+        wrong.ClearIsSimulated();
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong = accepted.Clone();
+        wrong.DefeatedMonsters[0].IsBoss = true;
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong = accepted.Clone();
+        wrong.DefeatedMonsters.RemoveAt(0);
+        (await StoreAsync(wrong)).Should().BeFalse();
+        wrong.DefeatedMonsters.Clear();
+        (await StoreAsync(wrong)).Should().BeFalse();
+        (await StoreAsync(accepted)).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SimulatedVictory_AcknowledgesDungeonWithoutWaitingForOrAcceptingRewards(
+        bool hasMarker
+    )
+    {
+        var (_, accepted, reward) = await PlayAsync(simulated: true);
+        await using var db = Context();
+        accepted.IsSimulated = false;
+        (await StoreAsync(accepted)).Should().BeFalse();
+        if (hasMarker)
+            accepted.IsSimulated = true;
+        else
+            accepted.ClearIsSimulated();
+        (await StoreAsync(accepted)).Should().BeTrue();
+        (await StoreAsync(accepted)).Should().BeTrue();
+        (await db.CombatProofs.AnyAsync(token)).Should().BeFalse();
+        (await StoreAsync(reward)).Should().BeFalse();
+        (await db.CombatProofs.AnyAsync(token)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SimulatedDefeat_PreservesProvenanceWithoutAnyReward()
+    {
+        var (_, accepted, _) = await PlayAsync(instantLoss: true, simulated: true);
+        (await StoreAsync(accepted)).Should().BeTrue();
+        var proof = await ProofAsync();
+        GameEventEnvelope
+            .Parser.ParseFrom(proof.Payload)
+            .CombatCompleted.IsSimulated.Should()
+            .BeTrue();
+        GameEventEnvelope
+            .Parser.ParseFrom(proof.EvidencePayload)
+            .TypedEvidence.Records[0]
+            .C01.IsSimulated.Should()
+            .BeTrue();
+    }
+
     private async Task<(CombatInstance, CombatResolved, CombatRewardsConfirmed)> PlayAsync(
         bool instantLoss = false,
-        bool orphanedTick = false
+        bool orphanedTick = false,
+        bool simulated = false
     )
     {
         var now = DateTimeOffset.FromUnixTimeSeconds(1770000000);
@@ -232,7 +389,7 @@ public sealed partial class CombatProofTests
                     ]
                     : [],
             },
-            false,
+            simulated,
             FighterVisual.Hero("warrior", 1, "bob", 1)
         );
         hero.AssignOwner(Guid.NewGuid());
@@ -294,7 +451,12 @@ public sealed partial class CombatProofTests
                 FightActionType.Item,
                 ItemId: potion.ItemId
             );
-            use = use with { ReceivedAt = now.AddMilliseconds(500) };
+            use = use with
+            {
+                ReceivedAt = now.AddMilliseconds(500),
+                DebitAppliedAt = now.AddMilliseconds(1120),
+                ConfirmedAt = now.AddMilliseconds(1150),
+            };
             fight.Submit(use, dice, now.AddSeconds(1), 0);
             fight.Submit(use, dice, now.AddSeconds(2), 0);
         }
@@ -371,20 +533,28 @@ public sealed partial class CombatProofTests
             PartySize = 1,
             ResolutionSeq = 1,
             TimeOrigin = "combat",
+            CombatStartedAt = Timestamp.FromDateTimeOffset(fight.StartedAt),
+            IsSimulated = simulated,
             CombatEndedAt = end,
             OccurredAt = end,
             Won = !instantLoss,
             Participants =
             {
-                new AcceptedHero
+                new CombatParticipant
                 {
                     PlayerId = hero.OwnerPlayerId.ToString(),
                     HeroId = hero.ExternalId.ToString(),
                     StateKnown = true,
                     KnockedOut = instantLoss,
+                    HpEnd = fight.Fighters.First(f => f.IsHero).CurrentHp,
+                    ManaEnd = fight.Fighters.First(f => f.IsHero).CurrentMana,
                 },
             },
         };
+        if (!instantLoss && !simulated)
+            accepted.DefeatedMonsters.Add(
+                monsters.Select(m => new DefeatedMonster { ElementId = m.ExternalId.ToString() })
+            );
         var reward = new CombatRewardsConfirmed
         {
             RewardsConfirmationId = Guid.NewGuid().ToString(),

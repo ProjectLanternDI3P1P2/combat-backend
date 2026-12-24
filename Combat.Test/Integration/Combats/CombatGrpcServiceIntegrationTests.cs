@@ -87,6 +87,9 @@ public sealed class CombatGrpcServiceIntegrationTests : IAsyncLifetime
         );
 
         second.CombatId.Should().Be(first.CombatId);
+        first.StartedAt.Should().NotBeNull();
+        second.StartedAt.Should().Be(first.StartedAt);
+        second.IsSimulated.Should().BeTrue();
         second.Participants.Should().HaveCount(first.Participants.Count);
     }
 

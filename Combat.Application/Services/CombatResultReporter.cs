@@ -113,5 +113,9 @@ public sealed class CombatResultReporter(
                     )
                     .Select(fighter => fighter.ExternalId),
             ]
-        );
+        )
+        {
+            StartedAt = combat.StartedAt,
+            IsSimulated = combat.Fighters.Any(f => f.IsFromMockedData),
+        };
 }

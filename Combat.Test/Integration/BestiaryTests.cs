@@ -1,9 +1,8 @@
-using System.Text.Json;
 using Combat.Domain.Entities;
 using Combat.Domain.Enums;
 using Combat.Infrastructure.Messaging;
-using Combat.Infrastructure.Messaging.Evidence;
 using FluentAssertions;
+using Leaderboard.Contracts.Collection.V1;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
@@ -23,6 +22,15 @@ public sealed partial class CombatProofTests
                 )
                 .SingleAsync(token);
         (await Versions()).Should().Be(0);
+        (
+            await db
+                .Database.SqlQueryRaw<bool>(
+                    """SELECT EXISTS(SELECT FROM combat_generated_roles) AS "Value" """
+                )
+                .SingleAsync(token)
+        )
+            .Should()
+            .BeFalse();
         var boss = new MonsterDefinition
         {
             Id = Guid.NewGuid(),
@@ -119,30 +127,37 @@ public sealed partial class CombatProofTests
             delivery.BasicProperties.MessageId.Should().Be(message.MessageId);
             delivery.BasicProperties.Persistent.Should().BeTrue();
             message.EventType.Should().Be(Bestiary.EventType);
+            message.ContextRecord.Should().BeNull();
+            GameEventContract.Validate(message).Should().BeEmpty();
             return message;
         }
         var original = await ReadAsync();
         original.MessageId.Should().Be(firstId.ToString());
-        using var v2 = JsonDocument.Parse(original.ContextRecord.RecordJson);
-        v2.RootElement.GetProperty("valid_from")
-            .GetDateTimeOffset()
-            .Should()
-            .Be(original.OccurredAt.ToDateTimeOffset());
-        v2.RootElement.GetProperty("version").GetString().Should().Be("2");
-        v2.RootElement.GetProperty("monsters")[0]
-            .GetProperty("rank")
-            .GetString()
-            .Should()
-            .Be("boss");
+        var v2 = original.TypedContext.C11;
+        v2.ValidFrom.Should().Be(original.OccurredAt);
+        v2.Version.Should().Be("2");
+        v2.Monsters.Single().Rank.Should().Be("boss");
+        v2.Monsters.Single().Accessible.Should().BeTrue();
         var revised = await ReadAsync();
         revised.MessageId.Should().NotBe(original.MessageId);
-        using var v3 = JsonDocument.Parse(revised.ContextRecord.RecordJson);
-        v3.RootElement.GetProperty("version").GetString().Should().Be("3");
-        v3.RootElement.GetProperty("monsters")[0]
-            .GetProperty("rank")
-            .GetString()
-            .Should()
-            .Be("mini_boss");
+        var v3 = revised.TypedContext.C11;
+        v3.Version.Should().Be("3");
+        v3.Monsters.Single().Rank.Should().Be("mini_boss");
+        v3.Monsters.Single().Accessible.Should().BeFalse();
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT INTO combat_generated_roles (role, enabled) VALUES ('SubBoss', true)",
+            token
+        );
+        var v4 = (await ReadAsync()).TypedContext.C11;
+        v4.Version.Should().Be("4");
+        v4.Monsters.Single().Accessible.Should().BeTrue();
+        await db.Database.ExecuteSqlRawAsync(
+            "DELETE FROM combat_generated_roles WHERE role = 'SubBoss'",
+            token
+        );
+        var v5 = (await ReadAsync()).TypedContext.C11;
+        v5.Version.Should().Be("5");
+        v5.Monsters.Single().Accessible.Should().BeFalse();
         (await SendAsync()).Should().BeFalse();
     }
 }

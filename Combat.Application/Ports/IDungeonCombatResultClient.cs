@@ -19,6 +19,10 @@ public sealed record CombatResultReport(
     DateTimeOffset? EndedAt,
     IReadOnlyList<HeroFinalState> Heroes,
     IReadOnlyList<Guid> DefeatedElementIds
-);
+)
+{
+    public DateTimeOffset? StartedAt { get; init; }
+    public bool IsSimulated { get; init; }
+}
 
 public sealed record HeroFinalState(Guid HeroId, int CurrentHp, int CurrentMana, bool KnockedOut);
