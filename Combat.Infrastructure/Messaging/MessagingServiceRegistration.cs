@@ -19,6 +19,18 @@ public static class MessagingServiceRegistration
         Validate(options);
         services.AddSingleton(Options.Create(options));
 
+        if (options.ConsumeCombatProofs)
+        {
+            if (
+                string.IsNullOrWhiteSpace(options.DungeonAcceptanceQueueName)
+                || string.IsNullOrWhiteSpace(options.RewardConfirmationQueueName)
+                || options.DungeonAcceptanceQueueName == options.RewardConfirmationQueueName
+            )
+                throw new InvalidOperationException(
+                    "Combat requires two distinct evidence queues."
+                );
+            services.AddScoped<CombatProofInbox>().AddHostedService<CombatProofWorker>();
+        }
         return options.Enabled
             ? services.AddSingleton<IMessagePublisher, RabbitMqMessagePublisher>()
             : services.AddSingleton<IMessagePublisher, NoOpMessagePublisher>();

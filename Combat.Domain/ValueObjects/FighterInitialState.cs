@@ -9,6 +9,10 @@ public sealed record FighterInitialState
     /// <summary>Critical chance, in percent, of a fighter that has none of its own.</summary>
     public const int DefaultCriticalChance = 10;
 
+    /// <summary>The selected type is frozen when this monster joins the combat.</summary>
+    public Guid? MonsterDefinitionId { get; init; }
+    public Enums.MonsterClass? MonsterClass { get; init; }
+
     public FighterInitialState(
         int currentHp,
         int maxHp,

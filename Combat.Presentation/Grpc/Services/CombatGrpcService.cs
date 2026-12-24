@@ -42,7 +42,8 @@ public sealed class CombatGrpcService(IMediator mediator, ILogger logger)
         [
             .. request.Monsters.Select(monster => new AppMonster(
                 ParseGuid(monster.ElementId, "monsters.element_id"),
-                monster.IsBoss
+                monster.IsBoss,
+                monster.IsMiniBoss
             )),
         ];
 

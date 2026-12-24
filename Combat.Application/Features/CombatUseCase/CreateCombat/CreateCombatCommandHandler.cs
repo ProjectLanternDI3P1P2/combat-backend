@@ -113,7 +113,12 @@ public sealed class CreateCombatCommandHandler(
         List<Fighter> monsters = [];
         foreach (EncounterMonster monster in request.Monsters)
         {
-            MonsterClass monsterClass = monster.IsBoss ? MonsterClass.Boss : MonsterClass.Ordinary;
+            MonsterClass monsterClass =
+                monster.IsMiniBoss
+                || (monster.IsBoss && request.EncounterType == EncounterType.SubBoss)
+                    ? MonsterClass.SubBoss
+                : monster.IsBoss ? MonsterClass.Boss
+                : MonsterClass.Ordinary;
             if (
                 !definitionsByClass.TryGetValue(
                     monsterClass,

@@ -4,6 +4,9 @@ public sealed class RabbitMqOptions
 {
     public const string SectionName = "RabbitMq";
 
+    public bool ConsumeCombatProofs { get; init; }
+    public string DungeonAcceptanceQueueName { get; init; } = "combat.dungeon-acceptance";
+    public string RewardConfirmationQueueName { get; init; } = "combat.reward-confirmation";
     public bool Enabled { get; init; }
     public string HostName { get; init; } = "localhost";
     public int Port { get; init; } = 5672;

@@ -1,0 +1,213 @@
+using Combat.Domain.Enums;
+using Combat.Infrastructure.Messaging.Evidence;
+using Combat.Infrastructure.Persistence;
+using Combat.Infrastructure.Persistence.Records;
+using Google.Protobuf;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Reward.Contracts.Events.V1;
+using Result = Combat.Domain.Enums.CombatResult;
+
+namespace Combat.Infrastructure.Messaging;
+
+/// <summary>Rendezvous for two independently redelivered proofs, in either order.</summary>
+public sealed class CombatProofInbox(CombatDbContext db)
+{
+    public const string AcceptanceRoute = "dungeon.combat-resolved.v1";
+    public const string ConfirmationRoute = "rewards.combat-confirmed.v1";
+
+    // False means malformed, conflicting or missing evidence. Transient exceptions
+    // are intentionally propagated so the worker leaves the message unacknowledged.
+    public async Task<bool> StoreAsync(
+        string route,
+        string? messageId,
+        ReadOnlyMemory<byte> body,
+        CancellationToken token
+    )
+    {
+        if (!CanonicalId(messageId, out Guid id))
+            return false;
+        CombatResolved? acceptance = null;
+        CombatRewardsConfirmed? reward = null;
+        try
+        {
+            if (route == AcceptanceRoute)
+                acceptance = CombatResolved.Parser.ParseFrom(body.Span);
+            else if (route == ConfirmationRoute)
+                reward = CombatRewardsConfirmed.Parser.ParseFrom(body.Span);
+            else
+                return false;
+        }
+        catch (InvalidProtocolBufferException)
+        {
+            return false;
+        }
+        if (
+            messageId != (acceptance?.MessageId ?? reward?.RewardsConfirmationId)
+            || !CanonicalId(acceptance?.CombatId ?? reward?.CombatId, out Guid combatId)
+        )
+            return false;
+
+        await using var tx = await db.Database.BeginTransactionAsync(token);
+        // Same lock as the instance repository. Simultaneous D04 and R18 arrivals
+        // cannot each observe an empty inbox or emit two completions.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({combatId.ToString()}, 0))",
+            token
+        );
+        var combat = await db
+            .CombatInstances.AsNoTracking()
+            .Include(c => c.Fighters)
+            .SingleOrDefaultAsync(c => c.CombatId == combatId, token);
+        if (
+            combat is null
+            || !Ready(combat)
+            || combat.RunId.ToString("D") != (acceptance?.RunId ?? reward?.RunId)
+        )
+            return false;
+
+        var row = await db.CombatProofs.SingleOrDefaultAsync(p => p.CombatId == combatId, token);
+        if (row is null)
+        {
+            row = new CombatProofRecord { CombatId = combatId };
+            db.CombatProofs.Add(row);
+        }
+        if (acceptance is not null)
+        {
+            if (
+                !Matches(combat, acceptance)
+                || (row.DungeonAcceptanceId.HasValue && row.DungeonAcceptanceId != id)
+            )
+                return false;
+            row.DungeonAcceptanceId = id;
+            // Dungeon is authoritative. A stale early R18 cannot prevent a later
+            // correct confirmation from arriving for the accepted encounter.
+            if (row.ConfirmedAcceptanceId != id)
+            {
+                row.ConfirmedAcceptanceId = null;
+                row.RewardsConfirmationId = null;
+            }
+        }
+        else
+        {
+            if (
+                !Matches(combat, reward!)
+                || !CanonicalId(reward!.DungeonAcceptanceId, out Guid confirmed)
+                || (row.DungeonAcceptanceId.HasValue && row.DungeonAcceptanceId != confirmed)
+                || (row.RewardsConfirmationId.HasValue && row.RewardsConfirmationId != id)
+            )
+                return false;
+            row.RewardsConfirmationId = id;
+            row.ConfirmedAcceptanceId = confirmed;
+        }
+
+        if (
+            row.Payload is null
+            && row.DungeonAcceptanceId.HasValue
+            && (combat.Result == Result.Defeat || row.RewardsConfirmationId.HasValue)
+        )
+        {
+            var envelope = CombatCompletion.Create(combat, row);
+            row.MessageId = Guid.Parse(envelope.MessageId);
+            row.Payload = envelope.ToByteArray();
+        }
+        try
+        {
+            await db.SaveChangesAsync(token);
+            await tx.CommitAsync(token);
+        }
+        catch (DbUpdateException e)
+            when (e.InnerException
+                    is PostgresException
+                    {
+                        SqlState: PostgresErrorCodes.UniqueViolation,
+                        ConstraintName: "IX_CombatProofs_DungeonAcceptanceId"
+                            or "IX_CombatProofs_RewardsConfirmationId"
+                    }
+            )
+        {
+            // A proof ID already committed for another combat is a permanent conflict.
+            return false;
+        }
+        return true;
+    }
+
+    private static bool CanonicalId(string? value, out Guid id) =>
+        Guid.TryParseExact(value, "D", out id) && id != Guid.Empty && id.ToString("D") == value;
+
+    private static bool Ready(CombatInstanceRecord combat) =>
+        combat.Status == CombatStatus.Completed
+        && combat.EndedAt.HasValue
+        && combat.EndedAt >= combat.StartedAt
+        && combat.Result is Result.Victory or Result.Defeat
+        && combat.RunId != Guid.Empty
+        && combat.Fighters.Any(f => f.Type == FighterType.Hero)
+        && combat.Fighters.Any(f => f.Type == FighterType.Monster)
+        && combat.Fighters.All(f =>
+            f.Type == FighterType.Hero
+                ? f.OwnerPlayerId.HasValue && f.OwnerPlayerId != Guid.Empty
+                : f.MonsterDefinitionId.HasValue
+                    && f.MonsterDefinitionId != Guid.Empty
+                    && f.MonsterClass.HasValue
+                    && Enum.IsDefined(f.MonsterClass.Value)
+                    && f.Level > 0
+        );
+
+    private static bool Matches(CombatInstanceRecord combat, CombatResolved result)
+    {
+        if (
+            !result.HasWon
+            || result.Won != (combat.Result == Result.Victory)
+            || result.GameSessionId != combat.SessionId.ToString("D")
+            || result.EncounterId != combat.EncounterId.ToString("D")
+            || result.Floor != combat.Floor
+            || result.ResolutionSeq == 0
+            || result.TimeOrigin != "combat"
+            || result.CombatEndedAt is null
+            || !result.CombatEndedAt.Equals(result.OccurredAt)
+        )
+            return false;
+        try
+        {
+            // C06 can carry 100 ns ticks. PostgreSQL truncates timestamps to microseconds.
+            if (
+                result.CombatEndedAt.ToDateTimeOffset().UtcTicks / 10
+                != combat.EndedAt!.Value.UtcTicks / 10
+            )
+                return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        var heroes = combat.Fighters.Where(f => f.Type == FighterType.Hero).ToList();
+        return heroes.Count == result.Participants.Count
+            && heroes.All(hero =>
+                result.Participants.Any(actor =>
+                    actor.HeroId == hero.ExternalId.ToString("D")
+                    && actor.PlayerId == hero.OwnerPlayerId!.Value.ToString("D")
+                    && actor.StateKnown
+                    && actor.KnockedOut == (hero.State == FighterState.KnockedOut)
+                )
+            );
+    }
+
+    private static bool Matches(CombatInstanceRecord combat, CombatRewardsConfirmed reward)
+    {
+        if (combat.Result != Result.Victory || reward.Revision != 1 || reward.ConfirmedAt is null)
+            return false;
+        try
+        {
+            _ = reward.ConfirmedAt.ToDateTimeOffset();
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        bool standing = combat.Fighters.Any(f =>
+            f.Type == FighterType.Hero && f.State != FighterState.KnockedOut
+        );
+        return reward.Status
+            == (standing ? CombatRewardStatus.RollRecorded : CombatRewardStatus.NoBeneficiaries);
+    }
+}
