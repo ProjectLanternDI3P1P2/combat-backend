@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.12.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.11.0...v1.12.0) (2026-12-25)
+
+
+### Added
+
+* **combat:** verify effects and publish typed evidence from shared contracts ([c9e8cad](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/c9e8cad64a162e83c0b5c755d620a6700e4ace9f))
+
+
+### Fixed
+
+* **ci:** allow GitHub to validate the shared contract maintenance jobs ([eb1e03c](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/eb1e03c288414a1bb4b945d22c8740f82b2e5a05))
+* **ci:** unblock contract dependency updates on dev ([32bd471](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/32bd4712b21925a3c4d278282b4dcc4ecb927bfe))
+* **combat:** acknowledge simulated victories without awaiting reward proof ([e7c137a](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/e7c137a3e84a45923cd1922cf9cb43380f7655c6))
+* **combat:** use empty bestiary role overrides on fresh migrations ([3fbedad](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/3fbedad271f167945285789f4fb9e6a997da3144))
+* **combat:** verify effects and publish typed statistics ([3695709](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/36957096c3a21ddd7e9f2477fbb4021cfca1ba07))
+
 ## [1.11.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.10.1...v1.11.0) (2026-12-24)
 
 
