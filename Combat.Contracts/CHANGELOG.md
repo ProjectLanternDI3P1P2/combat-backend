@@ -1,5 +1,18 @@
 # Changelog
 
+## [8.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v7.0.0...contracts-v8.0.0) (2026-12-25)
+
+
+### Added
+
+* **combat:** verify effects and publish typed evidence from shared contracts ([c9e8cad](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/c9e8cad64a162e83c0b5c755d620a6700e4ace9f))
+
+
+### Fixed
+
+* **combat:** verify effects and publish typed statistics ([3695709](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/36957096c3a21ddd7e9f2477fbb4021cfca1ba07))
+* **contracts:** reference the owning Combat repository in NuGet metadata ([c508890](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/c508890c3d93de10f1dffa50975badc3e3ad202e))
+
 ## [7.0.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/contracts-v6.0.0...contracts-v7.0.0) (2026-12-24)
 
 
