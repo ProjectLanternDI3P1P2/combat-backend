@@ -137,6 +137,8 @@ public sealed class CombatProofWorker(
         return true;
     }
 
+    private sealed record PendingPart(Guid Id, byte[] Body);
+
     private async Task<bool> PublishAsync(IChannel channel, bool evidence, CancellationToken token)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -158,6 +160,18 @@ public sealed class CombatProofWorker(
             .SingleOrDefaultAsync(token);
         if (row is null)
             return false;
+        // The parent row lock serializes publishers for this combat, including retries.
+        var part = evidence
+            ? await db
+                .Database.SqlQuery<PendingPart>(
+                    $"""
+                    SELECT message_id AS "Id", payload AS "Body" FROM combat_evidence_parts
+                    WHERE combat_id={row.CombatId} AND published_at IS NULL
+                    ORDER BY part_number LIMIT 1
+                    """
+                )
+                .SingleOrDefaultAsync(token)
+            : null;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         await channel.BasicPublishAsync(
@@ -166,14 +180,21 @@ public sealed class CombatProofWorker(
             mandatory: true,
             basicProperties: new BasicProperties
             {
-                MessageId = (evidence ? row.EvidenceMessageId : row.MessageId)!.Value.ToString("D"),
+                MessageId = (
+                    part?.Id ?? (evidence ? row.EvidenceMessageId : row.MessageId)!.Value
+                ).ToString("D"),
                 Persistent = true,
                 ContentType = "application/x-protobuf",
             },
-            body: evidence ? row.EvidencePayload! : row.Payload!,
+            body: part?.Body ?? (evidence ? row.EvidencePayload! : row.Payload!),
             cancellationToken: timeout.Token
         );
-        if (evidence)
+        if (part is not null)
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE combat_evidence_parts SET published_at={clock.UtcNow} WHERE message_id={part.Id}",
+                token
+            );
+        else if (evidence)
             row.EvidencePublishedAt = clock.UtcNow;
         else
             row.PublishedAt = clock.UtcNow;

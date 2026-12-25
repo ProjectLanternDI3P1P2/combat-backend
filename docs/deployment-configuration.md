@@ -51,22 +51,25 @@ autorisations de spectateur. `StartedAt` est l’heure d’admission enregistré
 lue sur chaque définition. Le champ facultatif `EncounterMonster.is_mini_boss`
 permet une rencontre mixte et exclut `is_boss`. Les clients qui envoient
 uniquement des mobs ordinaires et des boss ne créent aucun mini-boss.
-La version 1 du bestiaire correspond à cette classification initiale.
+La version 1 du bestiaire désigne les anciens combats sans dénominateur
+vérifiable. Les catalogues publiés démarrent à la version 2.
 
 `ReportCombatResult` réutilise le même identifiant de commande à chaque
 tentative. Le résultat candidat reste interne. Seul un événement Dungeon
 avec l’heure de fin du combat, la rencontre et les mêmes combattants et états
-KO autorise la publication. En cas de victoire, il faut également une
-confirmation Reward portant le même identifiant d’acceptation. Les deux
-messages peuvent arriver dans n’importe quel ordre. Une défaite n’attend
+KO autorise la publication. En cas de victoire réelle, il faut également
+une confirmation Reward portant le même identifiant d’acceptation. Les
+deux messages peuvent arriver dans n’importe quel ordre. Pour une victoire
+simulée, Combat acquitte une acceptation valide sans ouvrir de ligne
+`CombatProofs` ni publier de résultat compétitif. Une défaite n’attend
 aucun tirage. Les entrées invalides ou les anciens combats sans définition
 fiable sont rejetés sans remise en file. Prévoir une file de quarantaine.
 
 La ligne `CombatProofs` contient les preuves et les octets du résultat
 dès qu’il est complet. Une ligne sans `Payload` attend une preuve. Un contenu
 avec `PublishedAt` nul attend une confirmation du broker. Les reprises
-conservent le même identifiant. Les contrats Protobuf locaux suivent les
-numéros des champs de Dungeon, Reward et Leaderboard. La sortie utilise
+conservent le même identifiant. Les paquets officiels de Dungeon, Reward
+et Leaderboard fournissent les types Protobuf utilisés par Combat. La sortie utilise
 `GameEventEnvelope.combat_completed` et conserve la fin effective comme
 date de référence. L’éligibilité indique uniquement victoire et absence de
 KO. Leaderboard applique la présence confirmée par Player avant attribution.
@@ -124,4 +127,4 @@ docker build --secret id=github_packages_credentials,env=GITHUB_PACKAGES_CREDENT
 
 ### Bestiaire versionné
 
-Appliquer `PublishBestiary`, mettre à jour le lecteur Leaderboard et vérifier la liaison de `combat.events` vers la collecte avant d’activer `RabbitMq__PublishBestiary=true` avec `RabbitMq__ConsumeCombatProofs=true`. Le nouveau flux utilise un canal indépendant. Pour le suspendre, désactiver uniquement `PublishBestiary`. Les versions en attente restent dans `combat_bestiary` avec `published_at IS NULL`. Garder cette table pour préserver les versions historiques.
+Appliquer `PublishBestiary` puis `CombatReliability`, mettre à jour le lecteur Leaderboard et vérifier la liaison de `combat.events` vers la collecte avant d’activer `RabbitMq__PublishBestiary=true` avec `RabbitMq__ConsumeCombatProofs=true`. Le nouveau flux utilise un canal indépendant. Pour le suspendre, désactiver uniquement `PublishBestiary`. Les versions en attente restent dans `combat_bestiary` avec `published_at IS NULL`. Garder cette table pour préserver les versions historiques.

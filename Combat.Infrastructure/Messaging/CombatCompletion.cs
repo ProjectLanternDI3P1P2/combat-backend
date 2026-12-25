@@ -1,7 +1,7 @@
 using Combat.Domain.Enums;
-using Combat.Infrastructure.Messaging.Evidence;
 using Combat.Infrastructure.Persistence.Records;
 using Google.Protobuf.WellKnownTypes;
+using Leaderboard.Contracts.Collection.V1;
 using Result = Combat.Domain.Enums.CombatResult;
 
 namespace Combat.Infrastructure.Messaging;
@@ -29,7 +29,7 @@ public static class CombatCompletion
         )
             throw new InvalidOperationException("The terminal result lacks matching proofs.");
 
-        var result = new Evidence.CombatResult
+        var result = new Leaderboard.Contracts.Collection.V1.CombatResult
         {
             CombatId = combat.CombatId.ToString("D"),
             DungeonId = combat.RunId.ToString("D"),
@@ -45,6 +45,7 @@ public static class CombatCompletion
             EncounterId = combat.EncounterId.ToString("D"),
             DungeonAcceptanceId = acceptance.ToString("D"),
             BestiaryVersion = 1,
+            IsSimulated = combat.Fighters.Any(f => f.IsFromMockedData),
         };
         if (won)
             completed.RewardsConfirmationId = proof.RewardsConfirmationId!.Value.ToString("D");

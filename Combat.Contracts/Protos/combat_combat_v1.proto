@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package combat.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option csharp_namespace = "Combat.Contracts.V1";
 
 // Contract owned by the Combat microservice. Field numbers are permanent:
@@ -78,6 +80,10 @@ message CreateCombatResponse {
   repeated CombatParticipant participants = 6;
   // RFC 4122 textual UUID of the dungeon run.
   string run_id = 7;
+  // Combat clock, unchanged on command retries. Missing on pre-reliability servers.
+  google.protobuf.Timestamp started_at = 8;
+  // True if Player or Reward data was substituted for local testing.
+  optional bool is_simulated = 9;
 }
 
 // Temporary combat state of a participant, valid for the duration of the combat.

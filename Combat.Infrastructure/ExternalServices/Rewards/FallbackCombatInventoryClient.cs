@@ -14,7 +14,7 @@ public sealed class FallbackCombatInventoryClient(
     ILogger logger
 ) : ICombatInventoryClient
 {
-    public Task<int> ConsumeAsync(
+    public Task<InventoryDebit> ConsumeAsync(
         Guid heroId,
         Guid runId,
         Guid itemId,

@@ -1,17 +1,18 @@
 using Combat.Domain.Enums;
 using Combat.Infrastructure.Messaging;
-using Combat.Infrastructure.Messaging.Evidence;
 using Combat.Infrastructure.Persistence;
 using Combat.Infrastructure.Persistence.Records;
 using Combat.Infrastructure.Services;
 using FluentAssertions;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
+using Leaderboard.Contracts.Collection.V1;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
+using Progression.Combat.V1;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
 using Reward.Contracts.Events.V1;
@@ -275,6 +276,7 @@ public sealed partial class CombatProofTests : IAsyncLifetime
             ExchangeName = exchange,
             ConsumeCombatProofs = true,
             PublishEvidence = true,
+            EvidenceBatchBytes = 2048,
             PublishBestiary = true,
             DungeonAcceptanceQueueName = $"dungeon-{Guid.NewGuid():N}",
             RewardConfirmationQueueName = $"reward-{Guid.NewGuid():N}",
@@ -290,6 +292,7 @@ public sealed partial class CombatProofTests : IAsyncLifetime
         var log = new Mock<ILogger<CombatProofWorker>>();
         await using var services = new ServiceCollection()
             .AddDbContext<CombatDbContext>(o => o.UseNpgsql(database.ConnectionString))
+            .AddSingleton(Options.Create(options))
             .AddScoped<CombatProofInbox>()
             .BuildServiceProvider();
         using var worker = new CombatProofWorker(
@@ -338,11 +341,29 @@ public sealed partial class CombatProofTests : IAsyncLifetime
             delivered.BasicProperties.MessageId.Should().Be(pending.MessageId.ToString());
             delivered.BasicProperties.Persistent.Should().BeTrue();
             delivered.Body.ToArray().Should().Equal(pending.Payload);
-            while (
-                (delivered = await channel.BasicGetAsync(details.QueueName, autoAck: true, ct))
-                    is null
-            )
-                await Task.Delay(50, ct);
+            var records = new List<EvidenceRecord>();
+            var ids = new HashSet<string>();
+            do
+            {
+                while (
+                    (delivered = await channel.BasicGetAsync(details.QueueName, autoAck: true, ct))
+                        is null
+                )
+                    await Task.Delay(50, ct);
+                var part = GameEventEnvelope.Parser.ParseFrom(delivered.Body.Span);
+                GameEventContract.Validate(part).Should().BeEmpty();
+                part.CausationId.Should().Be(pending.MessageId.ToString());
+                delivered.BasicProperties.MessageId.Should().Be(part.MessageId);
+                ids.Add(part.MessageId).Should().BeTrue();
+                delivered.Body.Length.Should().BeLessThanOrEqualTo(options.EvidenceBatchBytes);
+                records.AddRange(part.TypedEvidence.Records);
+            } while (delivered.BasicProperties.MessageId != pending.EvidenceMessageId.ToString());
+            ids.Count.Should().BeGreaterThan(1);
+            records.First().C01.Should().NotBeNull();
+            var closure = records.Last().C10;
+            closure.Complete.Should().BeTrue();
+            records.Count(e => e.C08 is not null).Should().Be((int)closure.EffectCount);
+            records.Count(e => e.C07 is not null).Should().Be((int)closure.ActionCount);
             delivered.BasicProperties.MessageId.Should().Be(pending.EvidenceMessageId.ToString());
             delivered.BasicProperties.Persistent.Should().BeTrue();
             delivered.Body.ToArray().Should().Equal(pending.EvidencePayload);
@@ -465,7 +486,7 @@ public sealed partial class CombatProofTests : IAsyncLifetime
             };
             combat.Fighters.Add(hero);
             accepted.Participants.Add(
-                new AcceptedHero
+                new CombatParticipant
                 {
                     HeroId = hero.ExternalId.ToString(),
                     PlayerId = hero.OwnerPlayerId.ToString(),

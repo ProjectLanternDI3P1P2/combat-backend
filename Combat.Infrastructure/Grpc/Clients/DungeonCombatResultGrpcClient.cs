@@ -40,6 +40,9 @@ public sealed class DungeonCombatResultGrpcClient(
             },
         };
         // Progression compares departures with combat time, even on a delayed retry.
+        request.IsSimulated = report.IsSimulated;
+        if (report.StartedAt is { } startedAt)
+            request.StartedAt = Timestamp.FromDateTimeOffset(startedAt);
         if (report.EndedAt is { } endedAt)
             request.EndedAt = Timestamp.FromDateTimeOffset(endedAt);
 
