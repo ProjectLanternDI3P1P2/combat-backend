@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.12.0...v1.13.0) (2026-12-25)
+
+
+### Added
+
+* **contracts:** automate contract updates and verify releases in combat ([cffeb7b](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/cffeb7b6c6c42f034d0596bca57a2fcacac73eed))
+* **contracts:** automatiser le cycle des contrats de combat ([dda4eb9](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/dda4eb9f0cfed4950fb23277c25e3b5b7f96c52c))
+
 ## [1.12.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.11.0...v1.12.0) (2026-12-25)
 
 
