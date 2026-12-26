@@ -52,6 +52,6 @@
     />
     <PackageReference Include="Dungeon.Contracts" Version="[14.0.0]" />
     <PackageReference Include="Leaderboard.Contracts" Version="[6.0.0]" />
-    <PackageReference Include="Reward.Contracts" Version="[14.0.0-pr130.27]" />
+    <PackageReference Include="Reward.Contracts" Version="[14.0.0]" />
   </ItemGroup>
 </Project>
