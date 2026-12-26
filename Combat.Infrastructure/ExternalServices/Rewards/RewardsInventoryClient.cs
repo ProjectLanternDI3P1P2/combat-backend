@@ -115,6 +115,13 @@ public sealed class RewardsInventoryClient(
         {
             HeroId = heroId,
             ActiveWeapon = MapWeapon(snapshot.ActiveWeapon),
+            Equipment = snapshot
+                .EquipmentLook?.Items.Select(item => new FighterEquipmentItem(
+                    item.Type,
+                    item.Name,
+                    item.Rarity
+                ))
+                .ToArray(),
             StatModifiers =
             [
                 .. MapModifiers(snapshot.ActiveWeapon?.Modifiers ?? [], StatModifierSource.Weapon),

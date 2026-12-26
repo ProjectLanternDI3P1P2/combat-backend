@@ -245,6 +245,8 @@ public sealed record CombatVisualDto(
     bool IsBoss
 )
 {
+    public IReadOnlyList<FighterEquipmentItem>? Equipment { get; init; }
+
     public static CombatVisualDto From(FighterVisual visual) =>
         new(
             visual.Kind,
@@ -259,7 +261,10 @@ public sealed record CombatVisualDto(
                 : null,
             visual.SpriteKey,
             visual.IsBoss
-        );
+        )
+        {
+            Equipment = visual.Equipment,
+        };
 }
 
 public sealed record CombatAppearanceDto(

@@ -10,7 +10,7 @@ RUN dotnet pack Dungeon.Contracts/Dungeon.Contracts.csproj --configuration Relea
 COPY --from=leaderboard-contracts Leaderboard.Contracts Leaderboard.Contracts
 RUN dotnet pack Leaderboard.Contracts/Leaderboard.Contracts.csproj --configuration Release --output /local-packages
 COPY --from=reward-contracts Reward.Contracts Reward.Contracts
-RUN dotnet pack Reward.Contracts/Reward.Contracts.csproj --configuration Release --output /local-packages
+RUN dotnet pack Reward.Contracts/Reward.Contracts.csproj -p:PackageVersion=14.0.0-pr130.27 --configuration Release --output /local-packages
 # END generated contracts
 
 FROM --platform=${DOTNET_SDK_PLATFORM} mcr.microsoft.com/dotnet/sdk:10.0 AS build

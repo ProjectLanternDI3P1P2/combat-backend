@@ -294,6 +294,21 @@ public class RewardsInventoryClientTests
         };
         if (equipped)
         {
+            reply.EquipmentLook = new CombatEquipmentLook
+            {
+                Items =
+                {
+                    new CombatEquippedItem
+                    {
+                        Type = "SWORD",
+                        Name = "Sword",
+                        Rarity = "RARE",
+                    },
+                },
+            };
+        }
+        if (equipped)
+        {
             reply.ActiveWeapon = new CombatWeapon
             {
                 ItemId = Guid.NewGuid().ToString(),
@@ -349,6 +364,10 @@ public class RewardsInventoryClientTests
             TestContext.Current.CancellationToken
         );
 
+        if (equipped)
+            inventory.Equipment.Should().Equal(new FighterEquipmentItem("SWORD", "Sword", "RARE"));
+        else
+            inventory.Equipment.Should().BeNull();
         if (equipped)
         {
             inventory.ActiveWeapon!.BaseDamage.Should().Be(20);
