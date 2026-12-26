@@ -74,7 +74,10 @@ public static class HeroFighterFactory
             hero.Appearance?.HairStyle,
             hero.Appearance?.HairColor,
             hero.Appearance?.Gender
-        );
+        ) with
+        {
+            Equipment = data.Inventory.Equipment,
+        };
 
         return Fighter.CreateHero(
             hero.HeroId,

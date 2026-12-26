@@ -64,11 +64,19 @@ public sealed class CombatFighterDtoTests
     }
 
     [Fact]
-    public void From_HeroWithALook_SendsItsCodes() =>
-        CombatVisualDto
-            .From(FighterVisual.Hero("warrior", 2, "dap1", 5, "male"))
-            .Appearance.Should()
-            .Be(new CombatAppearanceDto(2, "dap1", 5, "male"));
+    public void From_HeroWithALook_SendsItsCodesAndEquipment()
+    {
+        var item = new FighterEquipmentItem("SHIELD", "Ward", "EPIC");
+        var visual = FighterVisual.Hero("warrior", 2, "dap1", 5, "male") with
+        {
+            Equipment = [item],
+        };
+
+        var response = CombatVisualDto.From(visual);
+
+        response.Appearance.Should().Be(new CombatAppearanceDto(2, "dap1", 5, "male"));
+        response.Equipment.Should().Equal(item);
+    }
 
     [Fact]
     public void From_FighterWithoutBonus_SendsItsStatsAsBaseStats()
