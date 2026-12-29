@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.1](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.13.0...v1.13.1) (2026-12-29)
+
+
+### Fixed
+
+* **deps:** promote stable contracts to main (9cb0ef8bb8) ([3e1fba6](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/3e1fba631555f25106383e1e66bb4d44694f7276))
+* **deps:** promote stable contracts to main (9cb0ef8bb8) ([1680e8a](https://github.com/ProjectLanternDI3P1P2/combat-backend/commit/1680e8ae1e84a8731d1e8d17e3ab44d2a0eb368e))
+
 ## [1.13.0](https://github.com/ProjectLanternDI3P1P2/combat-backend/compare/v1.12.0...v1.13.0) (2026-12-25)
 
 
