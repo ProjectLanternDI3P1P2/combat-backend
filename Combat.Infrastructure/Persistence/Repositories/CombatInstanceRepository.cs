@@ -69,6 +69,21 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         return record is null ? null : ToDomain(record);
     }
 
+    public async Task<IReadOnlyList<CombatInstance>> GetByRunIdAsync(
+        Guid runId,
+        CancellationToken cancellationToken
+    )
+    {
+        var records = await dbContext
+            .CombatInstances.AsNoTracking()
+            .Include(instance => instance.Fighters)
+            .Where(instance => instance.RunId == runId)
+            .OrderBy(instance => instance.StartedAt)
+            .ThenBy(instance => instance.CombatId)
+            .ToListAsync(cancellationToken);
+        return records.Select(ToDomain).ToArray();
+    }
+
     public async Task AddAsync(CombatInstance combat, CancellationToken cancellationToken)
     {
         await dbContext.CombatInstances.AddAsync(ToRecord(combat), cancellationToken);

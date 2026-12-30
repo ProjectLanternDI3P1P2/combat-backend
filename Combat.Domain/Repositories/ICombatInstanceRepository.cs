@@ -21,6 +21,12 @@ public interface ICombatInstanceRepository
 
     Task<CombatInstance?> GetByIdAsync(Guid combatId, CancellationToken cancellationToken);
 
+    /// <summary>Read-only history of one dungeon run, oldest combat first.</summary>
+    Task<IReadOnlyList<CombatInstance>> GetByRunIdAsync(
+        Guid runId,
+        CancellationToken cancellationToken
+    );
+
     Task AddAsync(CombatInstance combat, CancellationToken cancellationToken);
 
     /// <summary>Copies the state of a loaded combat onto its stored row (saved by the command).</summary>

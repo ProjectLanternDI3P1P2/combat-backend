@@ -12,6 +12,25 @@ namespace Combat.Test.Persistence.Repositories;
 public sealed class CombatInstanceRepositoryTests
 {
     [Fact]
+    public async Task GetByRunIdAsync_ReadsOnlyTheRequestedRunWithoutTrackingIt()
+    {
+        await using var context = CreateInMemoryDbContext();
+        var repository = new CombatInstanceRepository(context);
+        var first = CreateCombat();
+        var other = CreateCombat();
+        await repository.AddAsync(first, TestContext.Current.CancellationToken);
+        await repository.AddAsync(other, TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        context.ChangeTracker.Clear();
+        var result = await repository.GetByRunIdAsync(
+            first.RunId,
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(first.CombatId, Assert.Single(result).CombatId);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+    [Fact]
     public async Task AddAsync_NewCombat_PersistsTheCombatAndItsFighters()
     {
         await using CombatDbContext context = CreateInMemoryDbContext();
