@@ -303,6 +303,7 @@ public class RewardsInventoryClientTests
                         Type = "SWORD",
                         Name = "Sword",
                         Rarity = "RARE",
+                        VisualKey = "sword",
                     },
                 },
             };
@@ -365,7 +366,9 @@ public class RewardsInventoryClientTests
         );
 
         if (equipped)
-            inventory.Equipment.Should().Equal(new FighterEquipmentItem("SWORD", "Sword", "RARE"));
+            inventory
+                .Equipment.Should()
+                .Equal(new FighterEquipmentItem("SWORD", "Sword", "RARE") { VisualKey = "sword" });
         else
             inventory.Equipment.Should().BeNull();
         if (equipped)
