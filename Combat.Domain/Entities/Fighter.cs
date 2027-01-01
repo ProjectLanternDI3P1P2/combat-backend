@@ -304,7 +304,8 @@ public sealed class Fighter
 
     public void AddItemEffect(string name, ItemEffect effect, int? sourceEffectSeq = null)
     {
-        int turns = effect.Kind == ItemEffectKind.RegenHp ? effect.Turns : effect.Turns + 1;
+        int duration = Traits.BuffDuration(effect.Turns);
+        int turns = effect.Kind == ItemEffectKind.RegenHp ? duration : duration + 1;
         _effects.Add(
             new FighterEffect(Guid.NewGuid(), name, FighterEffectKind.Buff, turns, effect)
             {
@@ -313,22 +314,41 @@ public sealed class Fighter
         );
     }
 
-    public int EffectiveStat(ItemEffectKind kind, int basis) =>
-        (int)
-            Math.Min(
-                int.MaxValue,
-                basis
-                    + _effects
-                        .Where(effect => effect.ItemEffect?.Kind == kind)
-                        .Sum(effect => (long)effect.ItemEffect!.Amount(basis))
-            );
+    public void Weaken()
+    {
+        // Effects tick at the start of the target's turn. Refresh instead of stacking.
+        _effects.RemoveAll(effect => effect.AttackPenaltyPercent > 0);
+        _effects.Add(
+            new FighterEffect(
+                Guid.NewGuid(),
+                "Weakened (−10% attack)",
+                FighterEffectKind.Debuff,
+                2 + 1
+            )
+            {
+                AttackPenaltyPercent = 10,
+            }
+        );
+    }
+
+    public int EffectiveStat(ItemEffectKind kind, int basis)
+    {
+        long value =
+            basis
+            + _effects
+                .Where(effect => effect.ItemEffect?.Kind == kind)
+                .Sum(effect => (long)effect.ItemEffect!.Amount(basis));
+        if (kind == ItemEffectKind.BuffAttack)
+            value -= _effects.Sum(effect => (long)basis * effect.AttackPenaltyPercent / 100);
+        return (int)Math.Clamp(value, 0, int.MaxValue);
+    }
 
     public IEnumerable<FighterEffect> TickItemEffects()
     {
         for (int index = _effects.Count - 1; index >= 0; index--)
         {
             FighterEffect effect = _effects[index];
-            if (effect.ItemEffect is null)
+            if (effect.ItemEffect is null && effect.AttackPenaltyPercent == 0)
                 continue;
             if (effect.RemainingTurns <= 1)
                 _effects.RemoveAt(index);

@@ -30,6 +30,7 @@ public sealed record FighterEffect
         ItemEffect = itemEffect;
     }
 
+    public int AttackPenaltyPercent { get; init; }
     public int? SourceEffectSeq { get; init; }
     public Guid EffectId { get; }
     public string Name { get; }

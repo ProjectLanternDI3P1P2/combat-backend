@@ -8,7 +8,7 @@ namespace Combat.Domain.ValueObjects;
 /// </summary>
 /// <param name="Amount">HP or mana changed, 0 when not relevant.</param>
 /// <param name="Label">Name of the ability or item used, when there is one.</param>
-/// <param name="IsCritical">A critical hit (damage x 1.5).</param>
+/// <param name="IsCritical">A critical hit, including equipment bonuses.</param>
 public sealed record FightEvent(
     int Sequence,
     int Turn,

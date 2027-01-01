@@ -93,18 +93,54 @@ internal static class CombatEffectAudit
             if (actor.Hp <= 0 || action.ManaBefore != actor.Mana || cost > actor.Mana)
                 return false;
             state[action.ActorId] = (actor.Hp, actor.Mana - cost);
-            int start = effect;
+            var directEffects = new List<ResolvedEffect>();
+            var regeneration = new HashSet<string>();
             while (effect < history.Effects.Count && history.Effects[effect].Turn == action.Turn)
             {
                 var direct = history.Effects[effect++];
+                bool secondary =
+                    direct.Outcome.Code is "life_steal" or "thorns" or "gear_hp" or "gear_mana";
+                Guid sourceId = action.ActorId;
+                if (secondary)
+                {
+                    if (direct.TargetId != action.ActorId || history.RulesetVersion is not >= 2)
+                        return false;
+                    if (direct.Outcome.Code is "gear_hp" or "gear_mana")
+                    {
+                        if (
+                            action.Kind == FightActionType.Pass
+                            || !regeneration.Add(direct.Outcome.Code)
+                            || direct.Outcome.Kind
+                                != (direct.Outcome.Code == "gear_hp" ? "heal" : "mana")
+                        )
+                            return false;
+                    }
+                    else
+                    {
+                        if (
+                            directEffects.LastOrDefault()
+                            is not { Outcome.Kind: "damage", Outcome.Amount: > 0 } strike
+                        )
+                            return false;
+                        if (direct.Outcome.Code == "thorns")
+                            sourceId = strike.TargetId;
+                        if (
+                            direct.Outcome.Kind
+                            != (direct.Outcome.Code == "thorns" ? "damage" : "heal")
+                        )
+                            return false;
+                    }
+                }
+                else
+                    directEffects.Add(direct);
                 if (
                     direct.SourceEffectSeq.HasValue
                     || direct.ActionSeq != i + 1
-                    || !Apply(direct, action.ActorId)
+                    || !Apply(direct, sourceId)
                 )
                     return false;
             }
-            if (!MatchesAction(action, history.Effects.GetRange(start, effect - start)))
+            if (!MatchesAction(action, directEffects))
                 return false;
         }
         return effect == history.Effects.Count

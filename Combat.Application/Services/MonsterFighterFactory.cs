@@ -8,6 +8,10 @@ namespace Combat.Application.Services;
 /// <summary>Maps a monster definition to the temporary state it receives in a combat.</summary>
 public static class MonsterFighterFactory
 {
+    // Stable definition IDs. Localisation and sprite changes do not alter damage type.
+    private static readonly Guid CryptSovereign = new("0d89a169-cfa8-4c0f-8e27-59e1cedbb208");
+    private static readonly Guid AbyssalTyrant = new("0d89a169-cfa8-4c0f-8e27-59e1cedbb209");
+
     /// <param name="elementId">Id of the Dungeon mob the monster stands for.</param>
     public static Fighter Create(
         MonsterDefinition definition,
@@ -43,6 +47,10 @@ public static class MonsterFighterFactory
         )
         {
             MonsterDefinitionId = definition.Id,
+            Traits = new CombatTraits
+            {
+                MagicalWeapon = definition.Id == CryptSovereign || definition.Id == AbyssalTyrant,
+            },
             MonsterClass = definition.Class,
             CriticalChance = definition.CriticalChance,
         };

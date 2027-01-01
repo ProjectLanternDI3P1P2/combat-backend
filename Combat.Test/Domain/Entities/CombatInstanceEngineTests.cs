@@ -747,6 +747,120 @@ public sealed class CombatInstanceEngineTests
         combat.HeroDodgeChanceOf(monster).Should().BeNull();
     }
 
+    [Fact]
+    public void EquipmentStrike_ResolvesCritDrainBlockReflectionAndRegenOnce()
+    {
+        var hero = Fighter.CreateHero(
+            Guid.NewGuid(),
+            "Knight",
+            1,
+            new FighterInitialState(50, 100, 2, 10, new FighterStats(20, 0, 10), [], [])
+            {
+                CriticalChance = 75,
+                Traits = new CombatTraits
+                {
+                    CritDamage = 200,
+                    LifeSteal = 20,
+                    BlockChance = 60,
+                    BlockPower = 50,
+                    Thorns = 20,
+                    HpRegen = 2,
+                    ManaRegen = 1,
+                },
+            },
+            false
+        );
+        var enemy = Monster(hp: 100, attack: 20, defense: 0);
+        var fight = Start([hero], [enemy]);
+        var action = Action(hero, FightActionType.Attack, enemy.FighterId);
+        var events = fight.Submit(action, _dice, Now);
+        // 40 dealt, 8 drained and 2 regenerated, then block 10 of 20 and reflect 2.
+        (hero.CurrentHp, hero.CurrentMana, enemy.CurrentHp).Should().Be((50, 3, 58));
+        events.Should().ContainSingle(x => x.Label == "Block" && x.Amount == 10);
+        events.Should().ContainSingle(x => x.Label == "Thorns" && x.Amount == 2);
+        fight.Submit(action, _dice, Now).Should().Equal(events);
+        (hero.CurrentHp, hero.CurrentMana, enemy.CurrentHp).Should().Be((50, 3, 58));
+        fight.History!.Incomplete.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ArcaneSkill_UsesMagicPowerInsteadOfWeaponAttack()
+    {
+        var hero = Fighter.CreateHero(
+            Guid.NewGuid(),
+            "Mage",
+            1,
+            new FighterInitialState(
+                100,
+                100,
+                20,
+                20,
+                new FighterStats(100, 0, 10),
+                [new FighterAbility("mage-bolt", "Bolt", 5, "SingleEnemy", 170)],
+                []
+            )
+            {
+                Traits = new CombatTraits { SpellCaster = true, MagicPower = 20 },
+            },
+            false
+        );
+        var enemy = Monster(hp: 100, defense: 0);
+        var fight = Start([hero], [enemy]);
+        fight.Submit(
+            Action(hero, FightActionType.Ability, enemy.FighterId, "mage-bolt"),
+            _dice,
+            Now
+        );
+        enemy.CurrentHp.Should().Be(66);
+        hero.CurrentMana.Should().Be(15);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 18)]
+    [InlineData(60, 0, 20)]
+    [InlineData(0, 65, 20)]
+    public void MagicalCritical_WeakensForTwoTurns_UnlessResistedOrBlocked(
+        int resistance,
+        int block,
+        int expected
+    )
+    {
+        Fighter hero = Fighter.CreateHero(
+            Guid.NewGuid(),
+            "Aldric",
+            1,
+            new FighterInitialState(100, 100, 0, 0, new FighterStats(20, 1, 1), [], [])
+            {
+                Traits = new CombatTraits
+                {
+                    StatusResistance = resistance,
+                    BlockChance = block,
+                    BlockPower = 50,
+                },
+            },
+            false,
+            FighterVisual.Hero("warrior", 1, "bob1", 1)
+        );
+        Fighter enemy = Fighter.CreateMonster(
+            Guid.NewGuid(),
+            "Crypt Sovereign",
+            1,
+            new FighterInitialState(100, 100, 0, 0, new FighterStats(10, 1, 20), [], [])
+            {
+                CriticalChance = 100,
+                Traits = new CombatTraits { MagicalWeapon = true },
+            },
+            FighterVisual.Monster("crypt-sovereign", true)
+        );
+        Start([hero], [enemy]);
+        int Attack() => hero.EffectiveStat(ItemEffectKind.BuffAttack, hero.Stats.Attack);
+        Attack().Should().Be(expected);
+        _ = hero.TickItemEffects().ToList();
+        Attack().Should().Be(expected);
+        _ = hero.TickItemEffects().ToList();
+        Attack().Should().Be(20);
+    }
+
     private CombatInstance Start(
         IReadOnlyList<Fighter> heroes,
         IReadOnlyList<Fighter> monsters,
