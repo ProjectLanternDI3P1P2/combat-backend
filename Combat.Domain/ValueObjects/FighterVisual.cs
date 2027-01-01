@@ -37,4 +37,7 @@ public sealed record FighterVisual(
         new(MonsterKind, SpriteKey: spriteKey, IsBoss: isBoss);
 }
 
-public sealed record FighterEquipmentItem(string Type, string Name, string Rarity);
+public sealed record FighterEquipmentItem(string Type, string Name, string Rarity)
+{
+    public string VisualKey { get; init; } = string.Empty;
+}

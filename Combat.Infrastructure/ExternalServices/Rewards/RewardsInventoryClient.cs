@@ -120,7 +120,10 @@ public sealed class RewardsInventoryClient(
                     item.Type,
                     item.Name,
                     item.Rarity
-                ))
+                )
+                {
+                    VisualKey = item.VisualKey,
+                })
                 .ToArray(),
             StatModifiers =
             [
