@@ -327,6 +327,10 @@ namespace Combat.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("CombatFighterState");
 
+                    b.Property<string>("TraitsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("CombatFighterTraits");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(20)

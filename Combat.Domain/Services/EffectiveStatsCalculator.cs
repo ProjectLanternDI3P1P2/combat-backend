@@ -28,7 +28,7 @@ public static class EffectiveStatsCalculator
         );
     }
 
-    private static int Apply(
+    public static int Apply(
         int baseValue,
         FighterStat stat,
         IReadOnlyCollection<StatModifier> modifiers

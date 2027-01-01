@@ -42,6 +42,7 @@ public sealed record FighterInitialState
         Items = items.ToList().AsReadOnly();
     }
 
+    public CombatTraits Traits { get; init; } = new();
     public FighterWeapon? ActiveWeapon { get; init; }
 
     /// <summary>Chance, in percent, that a blow of the fighter is critical.</summary>

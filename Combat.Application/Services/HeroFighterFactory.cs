@@ -23,31 +23,67 @@ public static class HeroFighterFactory
         ArgumentNullException.ThrowIfNull(data);
 
         HeroCombatSnapshot hero = data.Hero;
-        int hp = currentHp ?? hero.CurrentHp;
-        int mana = currentMana ?? hero.CurrentMana;
-        if (hp <= 0 || hp > hero.MaxHp || mana < 0 || mana > hero.MaxMana)
+        List<StatModifier> modifiers = ModifiersOf(data.Inventory);
+        int Stat(FighterStat stat, int basis = 0) =>
+            EffectiveStatsCalculator.Apply(basis, stat, modifiers);
+        var natural = hero.Power;
+        var power = natural is null
+            ? null
+            : new AttributePower(
+                Stat(FighterStat.Strength, natural.Strength),
+                Stat(FighterStat.Agility, natural.Agility),
+                Stat(FighterStat.Intelligence, natural.Intelligence),
+                Stat(FighterStat.Endurance, natural.Endurance)
+            );
+        var weapon = data.Inventory.ActiveWeapon;
+        var scale = weapon?.Scaling;
+        bool magical = scale?.Magical == true;
+        bool caster = power is not null && hero.ClassCode is "mage" or "shaman";
+        int attack = hero.Stats.Attack;
+        if (power is not null && scale is not null)
         {
+            attack = (int)
+                Math.Round(
+                    (
+                        power.Strength * scale.Strength
+                        + power.Agility * scale.Agility
+                        + power.Intelligence * scale.Intelligence
+                    ) / 100m,
+                    MidpointRounding.AwayFromZero
+                );
+        }
+        // Physical weapon damage never enters a spell. A catalyst contributes exactly once.
+        int magicBase = magical ? attack : power?.Intelligence ?? 0;
+        var traits = CombatTraits.Calculate(modifiers, power, caster, magical, magicBase);
+        int extraEndurance = Stat(FighterStat.Endurance);
+        int extraIntelligence = Stat(FighterStat.Intelligence);
+        int maxHp = Math.Max(1, Stat(FighterStat.MaxHp, hero.MaxHp + extraEndurance * 6));
+        int maxMana = Stat(FighterStat.MaxMana, hero.MaxMana + extraIntelligence * 3);
+        // Missing run gauges mean first entry. Changing gear may clamp, never refill a carried gauge.
+        int hp = currentHp ?? (hero.CurrentHp == hero.MaxHp ? maxHp : hero.CurrentHp);
+        int mana = currentMana ?? (hero.CurrentMana == hero.MaxMana ? maxMana : hero.CurrentMana);
+        if (hp <= 0 || mana < 0 || (natural is null && (hp > maxHp || mana > maxMana)))
             throw new InvalidHeroCombatDataException(
                 hero.HeroId,
-                [
-                    $"The run state of the hero is out of range (hp {hp}/{hero.MaxHp}, mana {mana}/{hero.MaxMana}).",
-                ]
+                ["The run state of the hero is out of range."]
             );
-        }
 
-        var baseStats = new FighterStats(hero.Stats.Attack, hero.Stats.Defense, hero.Stats.Speed);
-        List<StatModifier> modifiers = ModifiersOf(data.Inventory);
-
+        var baseStats = new FighterStats(attack, hero.Stats.Defense, hero.Stats.Speed);
+        var effective = EffectiveStatsCalculator.Calculate(baseStats, modifiers);
         var initialState = new FighterInitialState(
-            hp,
-            hero.MaxHp,
-            mana,
-            hero.MaxMana,
-            EffectiveStatsCalculator.Calculate(baseStats, modifiers),
+            Math.Min(hp, maxHp),
+            maxHp,
+            Math.Min(mana, maxMana),
+            maxMana,
+            new FighterStats(
+                magical ? traits.MagicPower : effective.Attack,
+                effective.Defense,
+                Stat(FighterStat.Speed, hero.Stats.Speed + Stat(FighterStat.Agility))
+            ),
             hero.Abilities.Select(ability => new FighterAbility(
                 ability.Code,
                 ability.Name,
-                ability.ManaCost,
+                traits.ManaCost(ability.ManaCost),
                 ability.TargetType,
                 ability.Power
             )),
@@ -64,6 +100,11 @@ public static class HeroFighterFactory
         )
         {
             ActiveWeapon = data.Inventory.ActiveWeapon,
+            Traits = traits,
+            CriticalChance = Math.Min(
+                75,
+                Stat(FighterStat.CritChance, FighterInitialState.DefaultCriticalChance)
+            ),
             BaseStats = baseStats,
             StatModifiers = modifiers,
         };
@@ -89,7 +130,7 @@ public static class HeroFighterFactory
         );
     }
 
-    /// <summary>The base damage of the weapon counts as a flat attack bonus.</summary>
+    /// <summary>The base damage of the weapon is added once to its own damage type.</summary>
     private static List<StatModifier> ModifiersOf(CombatInventorySnapshot inventory)
     {
         List<StatModifier> modifiers = [];
@@ -97,7 +138,7 @@ public static class HeroFighterFactory
         {
             modifiers.Add(
                 new StatModifier(
-                    FighterStat.Attack,
+                    weapon.Scaling?.Magical == true ? FighterStat.MagicPower : FighterStat.Attack,
                     percent: false,
                     weapon.BaseDamage,
                     StatModifierSource.Weapon

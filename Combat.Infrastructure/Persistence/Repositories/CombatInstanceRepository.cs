@@ -193,6 +193,9 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 ? null
                 : JsonSerializer.Deserialize<FighterWeapon>(record.ActiveWeaponJson, JsonOptions),
             BaseStats = new FighterStats(record.BaseAttack, record.BaseDefense, record.BaseSpeed),
+            Traits = record.TraitsJson is null
+                ? new()
+                : JsonSerializer.Deserialize<CombatTraits>(record.TraitsJson, JsonOptions) ?? new(),
             CriticalChance = record.CriticalChance,
             StatModifiers = Deserialize<StatModifier>(record.StatModifiersJson),
         };
@@ -266,6 +269,7 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 BaseAttack = fighter.InitialState.BaseStats.Attack,
                 BaseDefense = fighter.InitialState.BaseStats.Defense,
                 BaseSpeed = fighter.InitialState.BaseStats.Speed,
+                TraitsJson = JsonSerializer.Serialize(fighter.Traits, JsonOptions),
                 CriticalChance = fighter.CriticalChance,
                 StatModifiersJson = JsonSerializer.Serialize(
                     fighter.InitialState.StatModifiers,

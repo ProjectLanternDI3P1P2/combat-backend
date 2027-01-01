@@ -71,6 +71,10 @@ public sealed class CombatFighterConfiguration : IEntityTypeConfiguration<Combat
         builder.Property(fighter => fighter.BaseDefense).HasColumnName("CombatFighterBaseDefense");
         builder.Property(fighter => fighter.BaseSpeed).HasColumnName("CombatFighterBaseSpeed");
         builder
+            .Property(fighter => fighter.TraitsJson)
+            .HasColumnType("jsonb")
+            .HasColumnName("CombatFighterTraits");
+        builder
             .Property(fighter => fighter.CriticalChance)
             .HasColumnName("CombatFighterCriticalChance");
         builder

@@ -78,7 +78,8 @@ public sealed record CombatFighterView(
     IReadOnlyList<StatModifier> StatModifiers,
     int CriticalChance,
     int? DodgeChance,
-    int? HeroDodgeChance
+    int? HeroDodgeChance,
+    CombatTraits? Traits = null
 )
 {
     public static CombatFighterView From(Fighter fighter, int? dodgeChance, int? heroDodgeChance) =>
@@ -110,6 +111,7 @@ public sealed record CombatFighterView(
             fighter.InitialState.StatModifiers,
             fighter.CriticalChance,
             dodgeChance,
-            heroDodgeChance
+            heroDodgeChance,
+            fighter.Traits
         );
 }

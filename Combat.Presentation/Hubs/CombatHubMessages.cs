@@ -152,7 +152,8 @@ public sealed record CombatFighterDto(
     IReadOnlyList<CombatBonusDto> Bonuses,
     int CriticalChance,
     int? DodgeChance,
-    int? HeroDodgeChance
+    int? HeroDodgeChance,
+    CombatTraits? Traits = null
 )
 {
     public static CombatFighterDto From(CombatFighterView fighter)
@@ -198,7 +199,8 @@ public sealed record CombatFighterDto(
             [.. fighter.StatModifiers.Select(CombatBonusDto.From)],
             fighter.CriticalChance,
             fighter.DodgeChance,
-            fighter.HeroDodgeChance
+            fighter.HeroDodgeChance,
+            fighter.Traits
         );
     }
 }
