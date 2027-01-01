@@ -46,12 +46,12 @@
   <ItemGroup Label="LanternContracts">
     <PackageReference
       Include="Player.Contracts"
-      Version="[9.0.0]"
+      Version="[9.1.0]"
       Aliases="PlayerContracts"
       PrivateAssets="compile"
     />
     <PackageReference Include="Dungeon.Contracts" Version="[14.0.0]" />
     <PackageReference Include="Leaderboard.Contracts" Version="[6.0.0]" />
-    <PackageReference Include="Reward.Contracts" Version="[15.1.0]" />
+    <PackageReference Include="Reward.Contracts" Version="[15.2.1]" />
   </ItemGroup>
 </Project>

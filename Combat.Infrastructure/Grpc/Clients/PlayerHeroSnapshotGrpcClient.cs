@@ -53,6 +53,14 @@ public sealed class PlayerHeroSnapshotGrpcClient(
         {
             HeroId = Guid.Parse(reply.HeroId),
             Name = reply.Name,
+            Power = reply.HasStrength
+                ? new Combat.Domain.ValueObjects.AttributePower(
+                    reply.Strength,
+                    reply.Agility,
+                    reply.Intelligence,
+                    reply.Endurance
+                )
+                : null,
             Level = Math.Max(1, reply.Level),
             CurrentHp = reply.CurrentHp,
             MaxHp = reply.MaxHp,

@@ -11,7 +11,7 @@
           "PrivateAssets": "compile"
         }
       },
-      "version": "9.0.0"
+      "version": "9.1.0"
     },
     "Dungeon.Contracts": {
       "projects": {
@@ -29,7 +29,7 @@
       "projects": {
         "Infrastructure": {}
       },
-      "version": "15.0.0"
+      "version": "15.2.1"
     }
   }
 }

@@ -6,6 +6,7 @@ namespace Combat.Application.Models.HeroCombat;
 /// </summary>
 public sealed record HeroCombatSnapshot
 {
+    public Combat.Domain.ValueObjects.AttributePower? Power { get; init; }
     public required Guid HeroId { get; init; }
     public required string Name { get; init; }
     public required int Level { get; init; }

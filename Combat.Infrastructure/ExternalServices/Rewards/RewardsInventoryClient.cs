@@ -164,7 +164,17 @@ public sealed class RewardsInventoryClient(
             instanceId,
             weapon.Name,
             weapon.BaseDamage
-        );
+        )
+        {
+            Scaling = weapon.Scaling is { } scale
+                ? new WeaponCoefficients(
+                    scale.Strength,
+                    scale.Agility,
+                    scale.Intelligence,
+                    scale.Magical
+                )
+                : null,
+        };
     }
 
     private static IEnumerable<StatModifier> MapModifiers(
@@ -180,6 +190,32 @@ public sealed class RewardsInventoryClient(
             ModifierStat.Attack => FighterStat.Attack,
             ModifierStat.Defense => FighterStat.Defense,
             ModifierStat.Speed => FighterStat.Speed,
+            ModifierStat.MaxHp => FighterStat.MaxHp,
+            ModifierStat.MaxMana => FighterStat.MaxMana,
+            ModifierStat.Strength => FighterStat.Strength,
+            ModifierStat.Endurance => FighterStat.Endurance,
+            ModifierStat.Agility => FighterStat.Agility,
+            ModifierStat.Intelligence => FighterStat.Intelligence,
+            ModifierStat.MagicPower => FighterStat.MagicPower,
+            ModifierStat.CritChance => FighterStat.CritChance,
+            ModifierStat.CritDamage => FighterStat.CritDamage,
+            ModifierStat.Penetration => FighterStat.Penetration,
+            ModifierStat.LifeSteal => FighterStat.LifeSteal,
+            ModifierStat.Accuracy => FighterStat.Accuracy,
+            ModifierStat.Execution => FighterStat.Execution,
+            ModifierStat.MagicResistance => FighterStat.MagicResistance,
+            ModifierStat.BlockChance => FighterStat.BlockChance,
+            ModifierStat.BlockPower => FighterStat.BlockPower,
+            ModifierStat.Dodge => FighterStat.Dodge,
+            ModifierStat.HpRegen => FighterStat.HpRegen,
+            ModifierStat.Thorns => FighterStat.Thorns,
+            ModifierStat.ManaRegen => FighterStat.ManaRegen,
+            ModifierStat.ManaCostReduction => FighterStat.ManaCostReduction,
+            ModifierStat.HealingPower => FighterStat.HealingPower,
+            ModifierStat.HealingReceived => FighterStat.HealingReceived,
+            ModifierStat.Initiative => FighterStat.Initiative,
+            ModifierStat.StatusResistance => FighterStat.StatusResistance,
+            ModifierStat.EffectDuration => FighterStat.EffectDuration,
             _ => null,
         };
 
