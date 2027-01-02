@@ -50,8 +50,8 @@
       Aliases="PlayerContracts"
       PrivateAssets="compile"
     />
-    <PackageReference Include="Dungeon.Contracts" Version="[14.0.0]" />
+    <PackageReference Include="Dungeon.Contracts" Version="[14.1.0]" />
     <PackageReference Include="Leaderboard.Contracts" Version="[6.0.0]" />
-    <PackageReference Include="Reward.Contracts" Version="[15.2.1]" />
+    <PackageReference Include="Reward.Contracts" Version="[15.3.0]" />
   </ItemGroup>
 </Project>
