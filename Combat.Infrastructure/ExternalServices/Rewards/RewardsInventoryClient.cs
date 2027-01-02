@@ -130,7 +130,9 @@ public sealed class RewardsInventoryClient(
             [
                 .. MapModifiers(snapshot.ActiveWeapon?.Modifiers ?? [], StatModifierSource.Weapon),
                 .. MapModifiers(
-                    snapshot.EquipmentModifiers.Select(equipped => equipped.Modifier),
+                    snapshot
+                        .EquipmentModifiers.Select(equipped => equipped.Modifier)
+                        .Concat(snapshot.SetModifiers),
                     StatModifierSource.Equipment
                 ),
             ],

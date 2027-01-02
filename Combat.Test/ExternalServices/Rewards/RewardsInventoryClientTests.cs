@@ -163,6 +163,7 @@ public class RewardsInventoryClientTests
                     Modifier(ModifierStat.Attack, ModifierType.Percent, 10),
                 },
             },
+            SetModifiers = { Modifier(ModifierStat.MaxMana, ModifierType.Percent, 10) },
             EquipmentModifiers =
             {
                 Equipped(Modifier(ModifierStat.Defense, ModifierType.Flat, 4)),
@@ -178,7 +179,8 @@ public class RewardsInventoryClientTests
                 new StatModifier(FighterStat.Attack, false, 3, StatModifierSource.Weapon),
                 new StatModifier(FighterStat.Attack, true, 10, StatModifierSource.Weapon),
                 new StatModifier(FighterStat.Defense, false, 4, StatModifierSource.Equipment),
-                new StatModifier(FighterStat.Speed, false, -2, StatModifierSource.Equipment)
+                new StatModifier(FighterStat.Speed, false, -2, StatModifierSource.Equipment),
+                new StatModifier(FighterStat.MaxMana, true, 10, StatModifierSource.Equipment)
             );
     }
 
