@@ -49,6 +49,20 @@ internal static class CombatEffectAudit
         );
     }
 
+    private static bool MatchesPower(PowerOperation op, string kind, bool self, bool ally) =>
+        op switch
+        {
+            PowerOperation.BloodPrice => self && kind == "damage",
+            PowerOperation.RestoreMana => self && kind == "mana",
+            PowerOperation.RecoverHealth => self && kind == "heal",
+            PowerOperation.HealParty => ally && kind == "heal",
+            PowerOperation.Shockwave
+            or PowerOperation.Explosion
+            or PowerOperation.Ricochet
+            or PowerOperation.Retaliate => !ally && kind == "damage",
+            _ => false,
+        };
+
     private static bool Replay(
         CombatInstanceRecord combat,
         CombatHistory history,
@@ -101,7 +115,40 @@ internal static class CombatEffectAudit
                 bool secondary =
                     direct.Outcome.Code is "life_steal" or "thorns" or "gear_hp" or "gear_mana";
                 Guid sourceId = action.ActorId;
-                if (secondary)
+                if (direct.Outcome.PowerOwnerId is Guid owner)
+                {
+                    if (
+                        history.RulesetVersion is not >= 3
+                        || !fighters.TryGetValue(owner, out var bearer)
+                        || bearer.Type != FighterType.Hero
+                        || bearer.TraitsJson is null
+                        || !fighters.TryGetValue(direct.TargetId, out var recipient)
+                        || direct.Outcome.Kind is not ("damage" or "heal" or "mana")
+                        || direct.Before.Hp <= 0
+                        || state[owner].Hp <= 0
+                    )
+                        return false;
+                    var gear = JsonSerializer
+                        .Deserialize<CombatTraits>(bearer.TraitsJson, JsonSerializerOptions.Web)
+                        ?.Gear;
+                    var power = gear?.Powers.FirstOrDefault(p =>
+                        "power_" + p.Code == direct.Outcome.Code
+                    );
+                    if (
+                        power is null
+                        || !MatchesPower(
+                            power.Operation,
+                            direct.Outcome.Kind,
+                            owner == direct.TargetId,
+                            recipient.Type == FighterType.Hero
+                        )
+                    )
+                        return false;
+                    sourceId = owner;
+                }
+                else if (direct.Outcome.Code.StartsWith("power_", StringComparison.Ordinal))
+                    return false;
+                else if (secondary)
                 {
                     if (direct.TargetId != action.ActorId || history.RulesetVersion is not >= 2)
                         return false;

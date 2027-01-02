@@ -297,9 +297,9 @@ public sealed class CombatEvidence
     private C08Record Effect(ResolvedEffect effect, uint seq)
     {
         var action = history.Actions[effect.ActionSeq - 1];
-        var actor = fighters[action.ActorId];
-        var target = fighters[effect.TargetId];
         var result = effect.Outcome;
+        var actor = fighters[result.PowerOwnerId ?? action.ActorId];
+        var target = fighters[effect.TargetId];
         var row = new C08Record
         {
             RunId = runId,
@@ -309,9 +309,12 @@ public sealed class CombatEvidence
             EffectSeq = seq,
             ActionSeq = (uint)effect.ActionSeq,
             TurnSeq = (uint)effect.Turn,
-            SourceFighterId = action.ActorId.ToString(),
+            SourceFighterId = actor.FighterId.ToString(),
             TargetFighterId = effect.TargetId.ToString(),
-            SourceKind = effect.SourceEffectSeq.HasValue ? "periodic" : Kind(action.Kind),
+            SourceKind =
+                result.PowerOwnerId.HasValue ? "equipment"
+                : effect.SourceEffectSeq.HasValue ? "periodic"
+                : Kind(action.Kind),
             Kind = result.Kind,
             EffectCode = result.Code,
             Resolution = Resolution(effect),
@@ -323,8 +326,9 @@ public sealed class CombatEvidence
             ManaAfter = (uint)effect.After.Mana,
             ManaMax = (uint)target.MaxMana,
             Critical = result.Critical,
-            CritEligible = result.Kind == "damage" && !result.Dodged,
-            DodgeEligible = result.Kind == "damage",
+            CritEligible =
+                result.Kind == "damage" && !result.Dodged && !result.PowerOwnerId.HasValue,
+            DodgeEligible = result.Kind == "damage" && !result.PowerOwnerId.HasValue,
             Defending = effect.Before.Defending,
             CausedKo = effect.Before.Hp > 0 && effect.After.Hp == 0,
         };

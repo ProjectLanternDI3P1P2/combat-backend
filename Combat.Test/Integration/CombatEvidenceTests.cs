@@ -334,10 +334,33 @@ public sealed partial class CombatProofTests
             .BeTrue();
     }
 
+    [Fact]
+    public async Task GearEffects_AreCountedAndVerifiedSeparatelyFromDirectEffects()
+    {
+        var (fight, accepted, reward) = await PlayAsync(withPowers: true);
+        Assert.Contains(fight.History!.Effects, e => e.Outcome.PowerOwnerId.HasValue);
+        Assert.True(await StoreAsync(accepted));
+        Assert.True(await StoreAsync(reward));
+        var envelope = GameEventEnvelope.Parser.ParseFrom((await ProofAsync()).EvidencePayload);
+        using var json = Rows(envelope);
+        var close = json
+            .RootElement.EnumerateArray()
+            .Single(row => row.GetProperty("event").GetString() == "C10");
+        Assert.Contains(json.RootElement.EnumerateArray(), row =>
+            row.GetProperty("event").GetString() == "C08"
+            && row.GetProperty("source_kind").GetString() == "equipment"
+            && row.GetProperty("source_fighter_id").GetGuid()
+                == fight.Fighters.Single(f => f.IsHero).FighterId
+        );
+        Assert.True(close.GetProperty("effects_verified").GetBoolean());
+        Assert.True(close.GetProperty("complete").GetBoolean());
+    }
+
     private async Task<(CombatInstance, CombatResolved, CombatRewardsConfirmed)> PlayAsync(
         bool instantLoss = false,
         bool orphanedTick = false,
-        bool simulated = false
+        bool simulated = false,
+        bool withPowers = false
     )
     {
         var now = DateTimeOffset.FromUnixTimeSeconds(1770000000);
@@ -376,6 +399,33 @@ public sealed partial class CombatProofTests
                 [potion]
             )
             {
+                Traits = withPowers
+                    ? new CombatTraits
+                    {
+                        Gear = new PowerState
+                        {
+                            Powers =
+                            [
+                                new(
+                                    "boss-bloodpact",
+                                    "Bloodpact",
+                                    "Test",
+                                    PowerTrigger.Attack,
+                                    PowerOperation.BloodPrice,
+                                    12
+                                ),
+                                new(
+                                    "boss-test",
+                                    "Mana",
+                                    "Test",
+                                    PowerTrigger.ManaSpent,
+                                    PowerOperation.RestoreMana,
+                                    1
+                                ),
+                            ],
+                        },
+                    }
+                    : new(),
                 Effects = orphanedTick
                     ?
                     [
