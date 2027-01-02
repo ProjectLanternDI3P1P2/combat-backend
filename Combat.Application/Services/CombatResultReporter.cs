@@ -115,6 +115,11 @@ public sealed class CombatResultReporter(
             ]
         )
         {
+            DefeatedDefinitions = combat
+                .Fighters.Where(f =>
+                    !f.IsHero && f.IsKnockedOut && f.InitialState.MonsterDefinitionId.HasValue
+                )
+                .ToDictionary(f => f.ExternalId, f => f.InitialState.MonsterDefinitionId!.Value),
             StartedAt = combat.StartedAt,
             IsSimulated = combat.Fighters.Any(f => f.IsFromMockedData),
         };

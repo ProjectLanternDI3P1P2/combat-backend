@@ -59,6 +59,8 @@ public sealed class DungeonCombatResultGrpcClient(
             );
         }
 
+        foreach (var (element, definition) in report.DefeatedDefinitions)
+            request.DefeatedDefinitions.Add(element.ToString("D"), definition.ToString("D"));
         request.DefeatedElementIds.AddRange(report.DefeatedElementIds.Select(id => id.ToString()));
 
         try

@@ -21,6 +21,8 @@ public sealed record CombatResultReport(
     IReadOnlyList<Guid> DefeatedElementIds
 )
 {
+    public IReadOnlyDictionary<Guid, Guid> DefeatedDefinitions { get; init; } =
+        new Dictionary<Guid, Guid>();
     public DateTimeOffset? StartedAt { get; init; }
     public bool IsSimulated { get; init; }
 }

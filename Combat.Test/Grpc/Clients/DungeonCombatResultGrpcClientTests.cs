@@ -38,10 +38,16 @@ public sealed class DungeonCombatResultGrpcClientTests
     )
     {
         SetupReply(Task.FromResult(new ReportCombatResultResponse { RunStatus = "active" }));
-        CombatResultReport report = Report(result) with
+        var original = Report(result);
+        var definition = Guid.NewGuid();
+        CombatResultReport report = original with
         {
             StartedAt = DateTimeOffset.UnixEpoch,
             IsSimulated = true,
+            DefeatedDefinitions = new Dictionary<Guid, Guid>
+            {
+                { original.DefeatedElementIds[0], definition },
+            },
         };
 
         string status = await _client.ReportAsync(report, _token);
@@ -56,6 +62,10 @@ public sealed class DungeonCombatResultGrpcClientTests
         _sent.StartedAt.ToDateTimeOffset().Should().Be(report.StartedAt);
         _sent.IsSimulated.Should().BeTrue();
         _sent.DefeatedElementIds.Should().Equal(report.DefeatedElementIds[0].ToString());
+        Assert.Equal(
+            definition.ToString(),
+            _sent.DefeatedDefinitions[original.DefeatedElementIds[0].ToString()]
+        );
         var hero = _sent.Heroes.Should().ContainSingle().Subject;
         hero.HeroId.Should().Be(report.Heroes[0].HeroId.ToString());
         hero.CurrentHp.Should().Be(42);

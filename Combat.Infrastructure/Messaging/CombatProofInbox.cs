@@ -289,6 +289,10 @@ public sealed class CombatProofInbox(CombatDbContext db, IOptions<RabbitMqOption
             && defeated.All(f =>
                 result.DefeatedMonsters.Any(m =>
                     m.ElementId == f.ExternalId.ToString("D")
+                    && (
+                        !m.HasMonsterDefinitionId
+                        || m.MonsterDefinitionId == f.MonsterDefinitionId?.ToString("D")
+                    )
                     && m.IsBoss == (f.MonsterClass == MonsterClass.Boss)
                     && m.IsMiniBoss == (f.MonsterClass == MonsterClass.SubBoss)
                     && (!m.IsFinalGuardian || m.IsBoss)
