@@ -33,6 +33,12 @@ public sealed class Fighter
         Name = name;
         Level = level;
         InitialState = initialState;
+        Traits = initialState.Traits.Gear is { } gear
+            ? initialState.Traits with
+            {
+                Gear = gear with { Powers = gear.Powers.Select(p => p with { }).ToArray() },
+            }
+            : initialState.Traits;
 
         CurrentHp = initialState.CurrentHp;
         CurrentMana = initialState.CurrentMana;
@@ -64,8 +70,66 @@ public sealed class Fighter
     public int CurrentMana { get; private set; }
     public int MaxMana => InitialState.MaxMana;
     public FighterStats Stats { get; private set; }
-    public CombatTraits Traits => InitialState.Traits;
-    public int CriticalChance => InitialState.CriticalChance;
+    public CombatTraits Traits { get; private set; }
+
+    internal PowerState EnsureGear()
+    {
+        if (Traits.Gear is null)
+            Traits = Traits with { Gear = new PowerState() };
+        return Traits.Gear;
+    }
+
+    public int CriticalChance =>
+        !IsHero
+            ? InitialState.CriticalChance
+            : Math.Min(
+                75,
+                InitialState.CriticalChance
+                    + (
+                        Traits
+                            .Gear?.Powers.Where(p =>
+                                p.Operation
+                                    is PowerOperation.NextCritical
+                                        or PowerOperation.UnhurtCritical
+                            )
+                            .Sum(p => p.Amount * p.Stacks)
+                        ?? 0
+                    )
+            );
+
+    public int Defense =>
+        EffectiveStat(ItemEffectKind.BuffDefense, Stats.Defense)
+        + Stats.Defense
+            * (
+                Traits
+                    .Gear?.Powers.Where(p => p.Operation == PowerOperation.Fortify)
+                    .Sum(p => p.Stacks * p.Amount)
+                ?? 0
+            )
+            / 100;
+
+    public int AttackPower(bool spell, bool executing = false)
+    {
+        int value = spell ? Traits.MagicPower : Stats.Attack;
+        if (!spell && !Traits.MagicalWeapon && Traits.Gear is { } gear)
+            foreach (var power in gear.Powers)
+                value += power.Operation switch
+                {
+                    PowerOperation.DefenseToAttack => Math.Min(12, Defense * power.Amount / 100),
+                    PowerOperation.EnduranceToAttack => Math.Min(
+                        10,
+                        gear.Endurance * power.Amount / 100
+                    ),
+                    PowerOperation.Strength when power.RemainingTurns > 0 => power.Amount
+                        * gear.StrengthScale
+                        / 100,
+                    _ => 0,
+                };
+        if (executing)
+            value = (int)Math.Min(int.MaxValue, (long)value * (100 + Traits.Execution) / 100);
+        return EffectiveStat(ItemEffectKind.BuffAttack, value);
+    }
+
     public IReadOnlyList<FighterAbility> Abilities { get; }
     public IReadOnlyList<FighterItem> Items => _readOnlyItems;
     public IReadOnlyList<FighterEffect> Effects => _readOnlyEffects;

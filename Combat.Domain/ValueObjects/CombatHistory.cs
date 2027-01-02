@@ -126,6 +126,7 @@ public readonly record struct EffectState(int Hp, int Mana, bool Defending)
 
 public sealed record EffectOutcome(string Kind, string Code, int Amount = 0)
 {
+    public Guid? PowerOwnerId { get; init; }
     public int? RawAmount { get; init; }
     public int? AfterDefense { get; init; }
     public int? BeforeGuard { get; init; }

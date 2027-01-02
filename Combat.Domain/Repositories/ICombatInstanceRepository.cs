@@ -27,6 +27,8 @@ public interface ICombatInstanceRepository
         CancellationToken cancellationToken
     );
 
+    Task<bool> HasSpentLastStandAsync(Guid runId, Guid heroId, CancellationToken cancellationToken);
+
     Task AddAsync(CombatInstance combat, CancellationToken cancellationToken);
 
     /// <summary>Copies the state of a loaded combat onto its stored row (saved by the command).</summary>

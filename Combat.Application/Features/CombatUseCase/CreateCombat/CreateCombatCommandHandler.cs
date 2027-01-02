@@ -63,7 +63,17 @@ public sealed class CreateCombatCommandHandler(
         List<Fighter> fighters = [];
         foreach (EncounterParticipant participant in request.Participants)
         {
-            fighters.Add(await InitializeHeroAsync(participant, request.RunId, cancellationToken));
+            var hero = await InitializeHeroAsync(participant, request.RunId, cancellationToken);
+            var survival = hero.Traits.Gear?.Powers.FirstOrDefault(p =>
+                p.Operation == Domain.ValueObjects.PowerOperation.LastStand
+            );
+            if (survival is not null)
+                survival.Spent = await combatInstanceRepository.HasSpentLastStandAsync(
+                    request.RunId,
+                    hero.ExternalId,
+                    cancellationToken
+                );
+            fighters.Add(hero);
         }
 
         fighters.AddRange(await CreateMonstersAsync(request, cancellationToken));

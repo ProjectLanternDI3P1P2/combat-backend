@@ -29,4 +29,5 @@ public enum FightEventType
     KnockedOut,
     Victory,
     Defeat,
+    PowerActivated,
 }

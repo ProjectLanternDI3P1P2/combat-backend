@@ -18,10 +18,10 @@ namespace Combat.Domain.Entities;
 /// - a hero's turn has a server deadline; once it is past, the turn is passed;
 /// - the combat ends when one side is knocked out: victory or defeat, there is no way out.
 /// </summary>
-public sealed class CombatInstance
+public sealed partial class CombatInstance
 {
     // Bump when resolution, target selection or turn semantics change.
-    public const uint RulesetVersion = 2;
+    public const uint RulesetVersion = 3;
 
     /// <summary>A turn never gets shorter than this, however often its hero let it pass.</summary>
     private const int MinTurnSeconds = 10;
@@ -297,6 +297,12 @@ public sealed class CombatInstance
 
         TurnDurationSeconds = turnDurationSeconds;
         List<FightEvent> produced = [];
+        foreach (var hero in Standing(FighterType.Hero))
+        {
+            Trigger(hero, PowerTrigger.CombatStart, produced, dice);
+            if (HpPercent(hero) < 30)
+                Trigger(hero, PowerTrigger.LowHp, produced, dice, hero);
+        }
         AdvanceTurn(produced, dice, now);
         return produced;
     }
@@ -321,6 +327,7 @@ public sealed class CombatInstance
                 automatic: true
             );
             Record(produced, FightEventType.TurnTimedOut, actor, null);
+            EndAction(actor);
             actor.RecordTimeout();
             AdvanceTurn(produced, dice, deadline);
         }
@@ -364,8 +371,11 @@ public sealed class CombatInstance
             );
             History?.Act(action, actor, Turn, now);
             Record(produced, FightEventType.ItemUsed, actor, actor, label: item.Name);
+            int beforeItem = actor.CurrentHp;
             foreach (ItemEffect effect in item.Effects)
                 ApplyItemEffect(actor, item, effect, produced);
+            if (actor.CurrentHp > beforeItem)
+                Trigger(actor, PowerTrigger.Heal, produced, dice, actor);
         }
         else
         {
@@ -374,8 +384,14 @@ public sealed class CombatInstance
         }
         if (!IsOver)
         {
-            if (action.Type != FightActionType.Pass && Round <= 6)
+            if (action.Type != FightActionType.Pass && !actor.IsKnockedOut && Round <= 6)
+            {
+                Trigger(actor, PowerTrigger.TurnEnd, produced, dice);
+                if (HpPercent(actor) < 30)
+                    Trigger(actor, PowerTrigger.LowHp, produced, dice);
                 Regenerate(actor, produced);
+            }
+            EndAction(actor);
             AdvanceTurn(produced, dice, now);
         }
         else
@@ -619,7 +635,14 @@ public sealed class CombatInstance
     private void Regenerate(Fighter actor, List<FightEvent> produced)
     {
         if (actor.Traits.HpRegen > 0 && actor.CurrentHp < actor.MaxHp)
-            Heal(actor, actor, actor.Traits.HpRegen, "Regeneration", produced, code: "gear_hp");
+            Heal(
+                actor,
+                actor,
+                Boost(actor.Traits.HpRegen, _regenerationBonus),
+                "Regeneration",
+                produced,
+                code: "gear_hp"
+            );
         if (actor.Traits.ManaRegen > 0 && actor.CurrentMana < actor.MaxMana)
         {
             var before = EffectState.Of(actor);
@@ -680,7 +703,9 @@ public sealed class CombatInstance
             case FightActionType.Attack:
                 Fighter target = Find(action.TargetId!.Value)!;
                 Record(produced, FightEventType.Attacked, actor, target);
+                Trigger(actor, PowerTrigger.Attack, produced, dice, target);
                 Strike(actor, target, 100, produced, dice);
+                ConsumeAim(actor);
                 break;
 
             case FightActionType.Ability:
@@ -689,6 +714,7 @@ public sealed class CombatInstance
 
             case FightActionType.Defend:
                 Defend(actor, produced);
+                Trigger(actor, PowerTrigger.Defend, produced, dice);
                 break;
 
             case FightActionType.Pass:
@@ -710,6 +736,7 @@ public sealed class CombatInstance
             string.Equals(a.Code, action.AbilityCode, StringComparison.Ordinal)
         );
         actor.SpendMana(ability.ManaCost);
+        bool offensive = ability.Target is AbilityTarget.SingleEnemy or AbilityTarget.AllEnemies;
 
         switch (ability.Target)
         {
@@ -723,6 +750,8 @@ public sealed class CombatInstance
                     ability.ManaCost,
                     ability.Name
                 );
+                if (actor.Traits.SpellCaster)
+                    Trigger(actor, PowerTrigger.SpellCast, produced, dice);
                 Strike(actor, enemy, ability.Power, produced, dice, actor.Traits.SpellCaster);
                 break;
 
@@ -735,10 +764,14 @@ public sealed class CombatInstance
                     ability.ManaCost,
                     ability.Name
                 );
+                if (actor.Traits.SpellCaster)
+                    Trigger(actor, PowerTrigger.SpellCast, produced, dice);
                 foreach (Fighter monster in Standing(FighterType.Monster))
                 {
                     if (actor.IsKnockedOut)
                         break;
+                    if (monster.IsKnockedOut)
+                        continue;
                     Strike(actor, monster, ability.Power, produced, dice, actor.Traits.SpellCaster);
                 }
 
@@ -746,6 +779,7 @@ public sealed class CombatInstance
 
             case AbilityTarget.SingleAlly:
                 Fighter ally = Find(action.TargetId!.Value)!;
+                int priorHp = ally.CurrentHp;
                 Record(
                     produced,
                     FightEventType.AbilityUsed,
@@ -761,6 +795,8 @@ public sealed class CombatInstance
                     ability.Name,
                     produced
                 );
+                if (ally.CurrentHp > priorHp)
+                    Trigger(actor, PowerTrigger.Heal, produced, dice, ally);
                 break;
 
             case AbilityTarget.Self:
@@ -775,6 +811,10 @@ public sealed class CombatInstance
                 Defend(actor, produced, ability.Name);
                 break;
         }
+        if (offensive)
+            ConsumeAim(actor);
+        if (ability.ManaCost > 0)
+            Trigger(actor, PowerTrigger.ManaSpent, produced, dice, value: ability.ManaCost);
     }
 
     private void Strike(
@@ -796,19 +836,18 @@ public sealed class CombatInstance
                 Turn
             );
             Record(produced, FightEventType.Missed, attacker, target);
+            Trigger(target, PowerTrigger.Dodge, produced, dice, attacker);
             return;
         }
 
         bool magical = spell || attacker.Traits.MagicalWeapon;
-        int defense = target.EffectiveStat(ItemEffectKind.BuffDefense, target.Stats.Defense);
+        int defense = target.Defense;
         defense = magical
             ? defense + target.Traits.MagicResistance
             : Math.Max(0, defense - attacker.Traits.Penetration);
-        int power = spell ? attacker.Traits.MagicPower : attacker.Stats.Attack;
-        if (HpPercent(target) <= 30)
-            power = Boost(power, attacker.Traits.Execution);
+        int power = attacker.AttackPower(spell, executing: HpPercent(target) <= 30);
         var (damage, raw) = RollDamage(
-            attacker.EffectiveStat(ItemEffectKind.BuffAttack, power),
+            Boost(power, Math.Min(_damageBonus, 50)),
             defense,
             powerPercent,
             dice
@@ -829,7 +868,7 @@ public sealed class CombatInstance
             damage = Math.Max(1, damage * DefendingDamagePercent / 100);
         }
 
-        int lost = target.TakeDamage(damage);
+        int lost = Incoming(target, damage, produced, dice);
         History?.Observe(
             target,
             before,
@@ -868,29 +907,70 @@ public sealed class CombatInstance
             target.Weaken();
         }
         // Secondary effects only use actual HP lost and never trigger another strike.
+        int missing = attacker.MaxHp - attacker.CurrentHp;
         int drain = lost * attacker.Traits.LifeSteal / 100;
         if (drain > 0 && attacker.CurrentHp < attacker.MaxHp)
             Heal(attacker, attacker, drain, "Life steal", produced, code: "life_steal");
+        if (drain > 0)
+            Trigger(
+                attacker,
+                PowerTrigger.LifeSteal,
+                produced,
+                dice,
+                target,
+                Math.Max(0, Boost(drain, attacker.Traits.HealingReceived) - missing)
+            );
         if (!target.IsKnockedOut && target.Traits.Thorns > 0 && lost > 0)
         {
             var prior = EffectState.Of(attacker);
             int reflected = Math.Max(1, lost * target.Traits.Thorns / 100);
-            int taken = attacker.TakeDamage(reflected);
+            bool thornCrit =
+                target.Traits.Gear?.Powers.Any(p => p.Operation == PowerOperation.ThornCritical)
+                    == true
+                && dice.Chance(target.CriticalChance);
+            if (thornCrit)
+            {
+                Trigger(target, PowerTrigger.Thorns, produced, dice, attacker);
+                reflected = reflected * target.Traits.CritDamage / 100;
+            }
+            int taken = Incoming(attacker, reflected, produced, dice);
             History?.Observe(
                 attacker,
                 prior,
                 new EffectOutcome("damage", "thorns", taken)
                 {
+                    Critical = thornCrit,
                     RawAmount = reflected,
                     BeforeGuard = reflected,
                     AfterDefense = reflected,
                 },
                 Turn
             );
-            Record(produced, FightEventType.Damaged, target, attacker, taken, "Thorns");
+            Record(
+                produced,
+                FightEventType.Damaged,
+                target,
+                attacker,
+                taken,
+                "Thorns",
+                critical: thornCrit
+            );
             if (attacker.IsKnockedOut)
                 Record(produced, FightEventType.KnockedOut, target, attacker);
         }
+        if (lost > 0)
+        {
+            Trigger(attacker, PowerTrigger.Hit, produced, dice, target, lost);
+            if (isCritical)
+                Trigger(attacker, PowerTrigger.Critical, produced, dice, target, lost);
+            if (target.IsKnockedOut)
+                Trigger(attacker, PowerTrigger.Kill, produced, dice, target, lost);
+            Trigger(target, PowerTrigger.DamageTaken, produced, dice, attacker, lost);
+            if (HpPercent(target) < 30)
+                Trigger(target, PowerTrigger.LowHp, produced, dice, attacker);
+        }
+        if (blocked)
+            Trigger(target, PowerTrigger.Block, produced, dice, attacker);
     }
 
     /// <summary>Moves to the next fighter still standing, playing the monsters on the way.</summary>
@@ -909,6 +989,7 @@ public sealed class CombatInstance
 
             if (next.IsHero)
             {
+                StartHeroTurn(next, produced, dice);
                 foreach (FighterEffect effect in next.TickItemEffects())
                 {
                     if (effect.ItemEffect is { Kind: ItemEffectKind.RegenHp } regeneration)
@@ -928,7 +1009,11 @@ public sealed class CombatInstance
                 return;
             }
 
+            // The same turn boundary expires Weaken on monsters and heroes.
+            if (next.Effects.Count > 0)
+                _ = next.TickItemEffects().ToArray();
             PlayMonster(next, produced, dice);
+            EndAction(next);
             CheckEnd(produced);
         }
 

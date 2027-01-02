@@ -84,6 +84,31 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
         return records.Select(ToDomain).ToArray();
     }
 
+    public async Task<bool> HasSpentLastStandAsync(
+        Guid runId,
+        Guid heroId,
+        CancellationToken cancellationToken
+    )
+    {
+        // Read only the participating hero's traits, even if the amulet was removed for several fights.
+        var traits = await dbContext
+            .CombatInstances.AsNoTracking()
+            .Where(c => c.RunId == runId)
+            .SelectMany(c => c.Fighters)
+            .Where(f =>
+                f.ExternalId == heroId
+                && f.Type == Domain.Enums.FighterType.Hero
+                && f.TraitsJson != null
+            )
+            .Select(f => f.TraitsJson!)
+            .ToListAsync(cancellationToken);
+        return traits.Any(json =>
+            JsonSerializer
+                .Deserialize<CombatTraits>(json, JsonOptions)
+                ?.Gear?.Powers.Any(p => p.Operation == PowerOperation.LastStand && p.Spent) == true
+        );
+    }
+
     public async Task AddAsync(CombatInstance combat, CancellationToken cancellationToken)
     {
         await dbContext.CombatInstances.AddAsync(ToRecord(combat), cancellationToken);
@@ -270,7 +295,7 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                 BaseDefense = fighter.InitialState.BaseStats.Defense,
                 BaseSpeed = fighter.InitialState.BaseStats.Speed,
                 TraitsJson = JsonSerializer.Serialize(fighter.Traits, JsonOptions),
-                CriticalChance = fighter.CriticalChance,
+                CriticalChance = fighter.InitialState.CriticalChance,
                 StatModifiersJson = JsonSerializer.Serialize(
                     fighter.InitialState.StatModifiers,
                     JsonOptions
@@ -319,6 +344,8 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
 
     private static void CopyState(Fighter fighter, CombatFighterRecord record)
     {
+        if (fighter.Traits.Gear is not null)
+            record.TraitsJson = JsonSerializer.Serialize(fighter.Traits, JsonOptions);
         record.CurrentHp = fighter.CurrentHp;
         record.CurrentMana = fighter.CurrentMana;
         record.Attack = fighter.Stats.Attack;
