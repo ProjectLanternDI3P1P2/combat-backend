@@ -10,6 +10,21 @@ public sealed partial class CombatInstance
     private int _damageBonus;
     private int _regenerationBonus;
 
+    private static int ConsumeBonus(Fighter owner, PowerOperation operation)
+    {
+        if (owner.Traits.Gear is not { } gear)
+            return 0;
+        int bonus = 0;
+        foreach (var power in gear.Powers)
+        {
+            if (power.Operation != operation || power.Stacks == 0)
+                continue;
+            bonus += power.Amount;
+            power.Stacks = 0;
+        }
+        return bonus;
+    }
+
     private void EndAction(Fighter actor)
     {
         _damageBonus = _regenerationBonus = 0;
@@ -34,6 +49,9 @@ public sealed partial class CombatInstance
     {
         if (hero.Traits.Gear is not { } gear)
             return;
+        foreach (var power in gear.Powers)
+            if (power.Operation == PowerOperation.GuardThorns)
+                power.RemainingTurns = 0;
         Trigger(hero, PowerTrigger.TurnStart, events, dice);
         gear.HadTurn = true;
         gear.Hurt = false;
@@ -61,7 +79,10 @@ public sealed partial class CombatInstance
                 && (other is not null || owner.Traits.HpRegen == 0)
             )
                 continue;
-            if (p.Operation == PowerOperation.UnhurtCritical && (!gear.HadTurn || gear.Hurt))
+            if (
+                p.Operation is PowerOperation.UnhurtCritical or PowerOperation.UnhurtAccuracy
+                && (!gear.HadTurn || gear.Hurt)
+            )
                 continue;
             if (
                 p.Operation == PowerOperation.HighMana
@@ -77,6 +98,13 @@ public sealed partial class CombatInstance
                     || owner.CurrentHp <= Percent(owner.MaxHp, 2)
                 )
             )
+                continue;
+            if (
+                p.Operation is PowerOperation.DesperateAttack or PowerOperation.EmergencyGuard
+                && HpPercent(owner) >= 40
+            )
+                continue;
+            if (p.Operation == PowerOperation.MissingHealth && owner.CurrentHp == owner.MaxHp)
                 continue;
             if (p.Operation == PowerOperation.Fortify && p.Stacks >= p.MaxStacks)
                 continue;
@@ -110,13 +138,20 @@ public sealed partial class CombatInstance
             p.Charges += trigger == PowerTrigger.ManaSpent ? value : 1;
             if (p.Charges < p.Threshold)
                 continue;
-            p.Charges = Math.Min(p.Threshold - 1, p.Charges - p.Threshold);
+            // Mana cycle is proportional to the actual cost paid, even across a double threshold.
+            int units = p.Operation == PowerOperation.ManaRefund ? p.Charges / p.Threshold : 1;
+            p.Charges = Math.Min(p.Threshold - 1, p.Charges - units * p.Threshold);
             p.ReadyRound = Round + p.CooldownRounds;
             Record(events, FightEventType.PowerActivated, owner, owner, label: p.Name);
             switch (p.Operation)
             {
+                case PowerOperation.Reserve:
                 case PowerOperation.LastStand:
                     p.Spent = true;
+                    break;
+                case PowerOperation.EmergencyGuard:
+                    p.Spent = true;
+                    Shield(owner, Percent(owner.MaxHp, p.Amount));
                     break;
                 case PowerOperation.Barrier:
                     Shield(owner, Percent(owner.MaxHp, p.Amount));
@@ -133,6 +168,23 @@ public sealed partial class CombatInstance
                 case PowerOperation.AllyBarrier:
                     Shield(other!, Percent(other!.MaxHp, p.Amount));
                     break;
+                case PowerOperation.MissingHealth:
+                    PowerEffect(
+                        owner,
+                        owner,
+                        p,
+                        "heal",
+                        Percent(owner.MaxHp - owner.CurrentHp, p.Amount),
+                        events
+                    );
+                    break;
+                case PowerOperation.GuardThorns:
+                    p.RemainingTurns = 1;
+                    break;
+                case PowerOperation.UnhurtAccuracy:
+                case PowerOperation.NextAttack:
+                case PowerOperation.CriticalBoost:
+                case PowerOperation.NextGuard:
                 case PowerOperation.NextCritical:
                 case PowerOperation.UnhurtCritical:
                 case PowerOperation.Fortify:
@@ -151,6 +203,7 @@ public sealed partial class CombatInstance
                 case PowerOperation.SpellDamage:
                 case PowerOperation.AttackDamage:
                 case PowerOperation.HighMana:
+                case PowerOperation.DesperateAttack:
                 case PowerOperation.WoundedDamage:
                     _damageBonus += p.Amount;
                     break;
@@ -166,8 +219,9 @@ public sealed partial class CombatInstance
                     )
                         PowerEffect(owner, ally, p, "heal", Percent(ally.MaxHp, p.Amount), events);
                     break;
+                case PowerOperation.ManaRefund:
                 case PowerOperation.RestoreMana:
-                    PowerEffect(owner, owner, p, "mana", p.Amount, events);
+                    PowerEffect(owner, owner, p, "mana", p.Amount * units, events);
                     break;
                 case PowerOperation.Retaliate:
                     if (other is { IsKnockedOut: false })
@@ -212,6 +266,13 @@ public sealed partial class CombatInstance
     {
         if (target.Traits.Gear is not { } gear)
             return target.TakeDamage(damage);
+        foreach (var guard in gear.Powers)
+        {
+            if (guard.Operation != PowerOperation.NextGuard || guard.Stacks == 0)
+                continue;
+            guard.Stacks = 0;
+            damage = Math.Max(1, damage * (100 - guard.Amount) / 100);
+        }
         int absorbed = Math.Min(gear.Barrier, damage);
         if (absorbed > 0)
         {

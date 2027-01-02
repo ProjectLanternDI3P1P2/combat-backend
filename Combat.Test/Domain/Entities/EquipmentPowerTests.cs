@@ -46,7 +46,8 @@ public sealed class EquipmentPowerTests
         PassivePower[] powers,
         int hp = 100,
         int crit = 0,
-        CombatTraits? traits = null
+        CombatTraits? traits = null,
+        FighterItem[]? items = null
     ) =>
         Fighter.CreateHero(
             Guid.NewGuid(),
@@ -62,7 +63,7 @@ public sealed class EquipmentPowerTests
                     new FighterAbility("burst", "Burst", 6, "AllEnemies", 100),
                     new FighterAbility("heal", "Heal", 2, "SingleAlly", 10),
                 ],
-                []
+                items ?? []
             )
             {
                 CriticalChance = crit,
@@ -106,6 +107,184 @@ public sealed class EquipmentPowerTests
 
     private static FightAction Attack(Fighter hero, Fighter other) =>
         new(Guid.NewGuid(), hero.FighterId, FightActionType.Attack, other.FighterId);
+
+    [Fact]
+    public void ThirdBlowConsumesReinforcedGuardOnce()
+    {
+        var h = Hero(
+            [Power(PowerTrigger.Block, PowerOperation.NextGuard, 20, 2)],
+            traits: new CombatTraits { BlockChance = 65, BlockPower = 50 }
+        );
+        var enemy = Mob(500, 20);
+        var fight = Start(h, enemy);
+        int Hit()
+        {
+            int before = h.CurrentHp;
+            fight.Submit(Attack(h, enemy), Normal, Now);
+            return before - h.CurrentHp;
+        }
+        int first = Hit();
+        Assert.Equal(first, Hit());
+        Assert.Equal(1, h.Traits.Gear!.Powers[0].Stacks);
+        Assert.Equal(first * 80 / 100, Hit());
+        Assert.Equal(0, h.Traits.Gear.Powers[0].Stacks);
+        Assert.Equal(first, Hit());
+    }
+
+    [Fact]
+    public void BloodboundHealsFromMissingHpOncePerMultiKill()
+    {
+        var h = Hero([Power(PowerTrigger.Kill, PowerOperation.MissingHealth, 6)], hp: 50);
+        var fight = Start(h, Mob(5), Mob(5));
+        fight.Submit(Burst(h), Normal, Now);
+        Assert.Equal(53, h.CurrentHp);
+    }
+
+    [Fact]
+    public void Hawkeye_CountsCriticalActionsAndBoostsJustOneTarget()
+    {
+        var h = Hero(
+            [Power(PowerTrigger.CriticalStrike, PowerOperation.CriticalBoost, 25, 3)],
+            crit: 65
+        );
+        var a = Mob(200);
+        var b = Mob(200);
+        var fight = Start(h, a, b);
+        for (int i = 0; i < 3; i++)
+            fight.Submit(Burst(h), Normal, Now);
+        Assert.Equal([103, 110], new[] { a.CurrentHp, b.CurrentHp }.Order().ToArray());
+        Assert.Equal(0, h.Traits.Gear!.Powers.Single().Charges);
+    }
+
+    [Fact]
+    public void Windrunner_PreservesDodgeThroughACastAndConsumesItOnOneAttack()
+    {
+        var h = Hero([Power(PowerTrigger.Dodge, PowerOperation.NextAttack, 18)]);
+        var m = Mob(200);
+        var fight = Start(h, m);
+        fight.Submit(Attack(h, m), new FixedDice(1), Now);
+        fight.Submit(Burst(h), Normal, Now);
+        Assert.Equal(180, m.CurrentHp);
+        fight.Submit(Attack(h, m), Normal, Now);
+        Assert.Equal(157, m.CurrentHp);
+        fight.Submit(Attack(h, m), Normal, Now);
+        Assert.Equal(137, m.CurrentHp);
+    }
+
+    [Fact]
+    public void Astral_CarriesRemainderAcrossActionsAndReserveOnlyChargesDiscountedCostOnce()
+    {
+        var h = Hero([
+            Power(PowerTrigger.ManaSpent, PowerOperation.ManaRefund, 3, 20),
+            Power(PowerTrigger.Cast, PowerOperation.Reserve, 2),
+        ]);
+        var fight = Start(h, Mob(300));
+        for (int i = 0; i < 4; i++)
+            fight.Submit(Burst(h), Normal, Now);
+        Assert.Equal(9, h.CurrentMana);
+        Assert.Equal(4, h.Traits.Gear!.Powers[0].Charges);
+        Assert.Equal(6, h.Abilities[0].ManaCost);
+        h.SpendMana(5);
+        Assert.Equal(4, h.Abilities[0].ManaCost);
+        var action = Burst(h);
+        fight.Submit(action, Normal, Now);
+        fight.Submit(action, Normal, Now);
+        Assert.Equal(0, h.CurrentMana);
+        Assert.Equal(8, h.Traits.Gear.Powers[0].Charges);
+        Assert.True(h.Traits.Gear.Powers[1].Spent);
+        Assert.Equal(6, h.Abilities[0].ManaCost);
+    }
+
+    [Theory]
+    [InlineData(6, 7)]
+    [InlineData(28, 15)]
+    public void Thornheart_OnlyBoostsGuardedHitsAndRespectsCap(int thorns, int reflected)
+    {
+        var h = Hero(
+            [Power(PowerTrigger.Defend, PowerOperation.GuardThorns, 8)],
+            traits: new CombatTraits { Thorns = thorns }
+        );
+        var m = Mob(200, 100);
+        var fight = Start(h, m);
+        fight.Submit(
+            new FightAction(Guid.NewGuid(), h.FighterId, FightActionType.Defend),
+            Normal,
+            Now
+        );
+        Assert.Equal(200 - reflected, m.CurrentHp);
+    }
+
+    [Theory]
+    [InlineData(39, 77)]
+    [InlineData(40, 80)]
+    public void Ravager_OnlyBoostsBasicAttacksStrictlyBelowFortyPercent(int hp, int remaining)
+    {
+        var h = Hero([Power(PowerTrigger.Attack, PowerOperation.DesperateAttack, 15)], hp);
+        var m = Mob();
+        var fight = Start(h, m);
+        fight.Submit(Attack(h, m), Normal, Now);
+        Assert.Equal(remaining, m.CurrentHp);
+        fight.Submit(Burst(h), Normal, Now);
+        Assert.Equal(remaining - 20, m.CurrentHp);
+    }
+
+    [Theory]
+    [InlineData(60, 3)]
+    [InlineData(100, 0)]
+    public void Dawn_RequiresActualHealingAndProtectsTheRecipient(int hp, int barrier)
+    {
+        var h = Hero([Power(PowerTrigger.Heal, PowerOperation.AllyBarrier, 3, cooldown: 1)]);
+        var ally = Hero([], hp);
+        var fight = Start(h, ally, Mob());
+        fight.Submit(
+            new FightAction(
+                Guid.NewGuid(),
+                h.FighterId,
+                FightActionType.Ability,
+                ally.FighterId,
+                "heal"
+            ),
+            Normal,
+            Now
+        );
+        Assert.Equal(barrier, ally.Traits.Gear!.Barrier);
+        Assert.Equal(0, h.Traits.Gear!.Barrier);
+    }
+
+    [Fact]
+    public void DawnTriggersOnAHealingPotionButNotOnPassiveRegeneration()
+    {
+        var potion = new FighterItem(
+            Guid.NewGuid(),
+            "Potion",
+            "POTION",
+            1,
+            [new ItemEffect(ItemEffectKind.RestoreHp, true, 25, 0)]
+        );
+        var h = Hero(
+            [Power(PowerTrigger.Heal, PowerOperation.AllyBarrier, 3, cooldown: 1)],
+            hp: 40,
+            traits: new CombatTraits { HpRegen = 2 },
+            items: [potion]
+        );
+        var m = Mob();
+        var fight = Start(h, m);
+        fight.Submit(Attack(h, m), Normal, Now);
+        Assert.Equal(0, h.Traits.Gear!.Barrier);
+        fight.Submit(
+            new FightAction(
+                Guid.NewGuid(),
+                h.FighterId,
+                FightActionType.Item,
+                h.FighterId,
+                ItemId: potion.ItemId
+            ),
+            Normal,
+            Now,
+            remainingQuantity: 0
+        );
+        Assert.Equal(2, h.Traits.Gear.Barrier);
+    }
 
     [Fact]
     public void SpellAndManaCounters_CountActionsAndCarryExcessAcrossTargetsAndRetries()
@@ -190,6 +369,33 @@ public sealed class EquipmentPowerTests
         Assert.True(hero.Traits.Gear.Powers[1].Spent);
         fight.Submit(Attack(hero, mob), Normal, Now);
         Assert.True(hero.IsKnockedOut);
+    }
+
+    [Fact]
+    public async Task RehydrationKeepsSetCountersAndDoesNotApplyArcaneReserveTwice()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var db = new CombatDbContext(
+            new DbContextOptionsBuilder<CombatDbContext>()
+                .UseInMemoryDatabase(Guid.NewGuid().ToString())
+                .Options
+        );
+        var repo = new CombatInstanceRepository(db);
+        var hero = Hero([
+            Power(PowerTrigger.ManaSpent, PowerOperation.ManaRefund, 3, 20),
+            Power(PowerTrigger.Cast, PowerOperation.Reserve, 2),
+        ]);
+        var fight = Start(hero, Mob(300));
+        for (int i = 0; i < 5; i++)
+            fight.Submit(Burst(hero), Normal, Now);
+        Assert.Equal(4, hero.Abilities[0].ManaCost);
+        await repo.AddAsync(fight, token);
+        await db.SaveChangesAsync(token);
+        db.ChangeTracker.Clear();
+        var loaded = (await repo.GetByIdAsync(fight.CombatId, token))!.Find(hero.FighterId)!;
+        Assert.Equal(10, loaded.Traits.Gear!.Powers[0].Charges);
+        Assert.Equal(6, loaded.InitialState.Abilities[0].ManaCost);
+        Assert.Equal(4, loaded.Abilities[0].ManaCost);
     }
 
     [Fact]

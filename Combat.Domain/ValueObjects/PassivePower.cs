@@ -22,6 +22,8 @@ public enum PowerTrigger
     LifeSteal,
     Thorns,
     Defend,
+    CriticalStrike,
+    Cast,
 }
 
 public enum PowerOperation
@@ -52,6 +54,16 @@ public enum PowerOperation
     WoundedDamage,
     WardParty,
     HealParty,
+    MissingHealth,
+    NextGuard,
+    NextAttack,
+    UnhurtAccuracy,
+    GuardThorns,
+    DesperateAttack,
+    CriticalBoost,
+    ManaRefund,
+    EmergencyGuard,
+    Reserve,
 }
 
 public sealed record PassivePower(

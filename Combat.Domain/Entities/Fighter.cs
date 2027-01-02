@@ -43,7 +43,6 @@ public sealed class Fighter
         CurrentHp = initialState.CurrentHp;
         CurrentMana = initialState.CurrentMana;
         Stats = initialState.Stats;
-        Abilities = initialState.Abilities;
         _items = [.. initialState.Items];
         _readOnlyItems = _items.AsReadOnly();
         _effects = [.. initialState.Effects];
@@ -130,7 +129,35 @@ public sealed class Fighter
         return EffectiveStat(ItemEffectKind.BuffAttack, value);
     }
 
-    public IReadOnlyList<FighterAbility> Abilities { get; }
+    // Validation, combat history and the player view must all quote the same cost.
+    public IReadOnlyList<FighterAbility> Abilities
+    {
+        get
+        {
+            var abilities = InitialState.Abilities;
+            if (
+                CurrentMana * 4 >= MaxMana
+                || Traits.Gear?.Powers.FirstOrDefault(p =>
+                    p.Operation == PowerOperation.Reserve && !p.Spent
+                )
+                    is not { } reserve
+            )
+                return abilities;
+            return abilities
+                .Select(a =>
+                    a.ManaCost <= 1
+                        ? a
+                        : new FighterAbility(
+                            a.Code,
+                            a.Name,
+                            Math.Max(1, a.ManaCost - reserve.Amount),
+                            a.TargetType,
+                            a.Power
+                        )
+                )
+                .ToArray();
+        }
+    }
     public IReadOnlyList<FighterItem> Items => _readOnlyItems;
     public IReadOnlyList<FighterEffect> Effects => _readOnlyEffects;
     public FighterState State { get; private set; }

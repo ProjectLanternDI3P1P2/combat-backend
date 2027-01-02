@@ -21,7 +21,7 @@ namespace Combat.Domain.Entities;
 public sealed partial class CombatInstance
 {
     // Bump when resolution, target selection or turn semantics change.
-    public const uint RulesetVersion = 3;
+    public const uint RulesetVersion = 4;
 
     /// <summary>A turn never gets shorter than this, however often its hero let it pass.</summary>
     private const int MinTurnSeconds = 10;
@@ -444,7 +444,15 @@ public sealed partial class CombatInstance
     public int? DodgeChanceOf(Fighter target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return ActiveHeroFacing(target) is { } hero ? MissChance(hero, target) : null;
+        return ActiveHeroFacing(target) is { } hero
+            ? MissChance(
+                hero,
+                target,
+                hero.Traits.Gear?.Powers.Where(p => p.Operation == PowerOperation.UnhurtAccuracy)
+                    .Sum(p => p.Amount * p.Stacks)
+                    ?? 0
+            )
+            : null;
     }
 
     /// <summary>
@@ -467,7 +475,7 @@ public sealed partial class CombatInstance
             : null;
 
     /// <summary>A faster target sidesteps more often; a guarding one does not try.</summary>
-    private static int MissChance(Fighter attacker, Fighter target) =>
+    private static int MissChance(Fighter attacker, Fighter target, int bonusAccuracy = 0) =>
         target.IsDefending
             ? 0
             : Math.Clamp(
@@ -477,7 +485,7 @@ public sealed partial class CombatInstance
                     MaxMissChancePercent
                 )
                     + target.Traits.Dodge
-                    - attacker.Traits.Accuracy,
+                    - Math.Min(30, attacker.Traits.Accuracy + bonusAccuracy),
                 MinMissChancePercent,
                 35
             );
@@ -704,7 +712,15 @@ public sealed partial class CombatInstance
                 Fighter target = Find(action.TargetId!.Value)!;
                 Record(produced, FightEventType.Attacked, actor, target);
                 Trigger(actor, PowerTrigger.Attack, produced, dice, target);
-                Strike(actor, target, 100, produced, dice);
+                _damageBonus += ConsumeBonus(actor, PowerOperation.NextAttack);
+                Strike(
+                    actor,
+                    target,
+                    100,
+                    produced,
+                    dice,
+                    aim: ConsumeBonus(actor, PowerOperation.UnhurtAccuracy)
+                );
                 ConsumeAim(actor);
                 break;
 
@@ -735,6 +751,11 @@ public sealed partial class CombatInstance
         FighterAbility ability = actor.Abilities.First(a =>
             string.Equals(a.Code, action.AbilityCode, StringComparison.Ordinal)
         );
+        if (
+            actor.CurrentMana * 4 < actor.MaxMana
+            && actor.InitialState.Abilities.First(a => a.Code == ability.Code).ManaCost > 1
+        )
+            Trigger(actor, PowerTrigger.Cast, produced, dice);
         actor.SpendMana(ability.ManaCost);
         bool offensive = ability.Target is AbilityTarget.SingleEnemy or AbilityTarget.AllEnemies;
 
@@ -823,11 +844,12 @@ public sealed partial class CombatInstance
         int powerPercent,
         List<FightEvent> produced,
         IDice dice,
-        bool spell = false
+        bool spell = false,
+        int aim = 0
     )
     {
         var before = EffectState.Of(target);
-        if (dice.Chance(MissChance(attacker, target)))
+        if (dice.Chance(MissChance(attacker, target, aim)))
         {
             History?.Observe(
                 target,
@@ -855,8 +877,10 @@ public sealed partial class CombatInstance
         bool isCritical = dice.Chance(attacker.CriticalChance);
         if (isCritical)
         {
-            damage = damage * attacker.Traits.CritDamage / 100;
-            raw = raw * attacker.Traits.CritDamage / 100;
+            Trigger(attacker, PowerTrigger.CriticalStrike, produced, dice, target);
+            int bonus = ConsumeBonus(attacker, PowerOperation.CriticalBoost);
+            damage = Boost(damage * attacker.Traits.CritDamage / 100, bonus);
+            raw = Boost(raw * attacker.Traits.CritDamage / 100, bonus);
         }
         bool blocked = target.Traits.BlockChance > 0 && dice.Chance(target.Traits.BlockChance);
         if (blocked)
@@ -923,7 +947,18 @@ public sealed partial class CombatInstance
         if (!target.IsKnockedOut && target.Traits.Thorns > 0 && lost > 0)
         {
             var prior = EffectState.Of(attacker);
-            int reflected = Math.Max(1, lost * target.Traits.Thorns / 100);
+            int guardBonus = target.IsDefending
+                ? target
+                    .Traits.Gear?.Powers.Where(p =>
+                        p.Operation == PowerOperation.GuardThorns && p.RemainingTurns > 0
+                    )
+                    .Sum(p => p.Amount)
+                    ?? 0
+                : 0;
+            int reflected = Math.Max(
+                1,
+                lost * Math.Min(30, target.Traits.Thorns + guardBonus) / 100
+            );
             bool thornCrit =
                 target.Traits.Gear?.Powers.Any(p => p.Operation == PowerOperation.ThornCritical)
                     == true

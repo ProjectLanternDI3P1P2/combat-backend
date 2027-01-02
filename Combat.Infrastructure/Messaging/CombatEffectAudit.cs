@@ -53,8 +53,8 @@ internal static class CombatEffectAudit
         op switch
         {
             PowerOperation.BloodPrice => self && kind == "damage",
-            PowerOperation.RestoreMana => self && kind == "mana",
-            PowerOperation.RecoverHealth => self && kind == "heal",
+            PowerOperation.RestoreMana or PowerOperation.ManaRefund => self && kind == "mana",
+            PowerOperation.RecoverHealth or PowerOperation.MissingHealth => self && kind == "heal",
             PowerOperation.HealParty => ally && kind == "heal",
             PowerOperation.Shockwave
             or PowerOperation.Explosion

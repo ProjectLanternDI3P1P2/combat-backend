@@ -300,7 +300,10 @@ public sealed class CombatInstanceRepository(CombatDbContext dbContext) : IComba
                     fighter.InitialState.StatModifiers,
                     JsonOptions
                 ),
-                AbilitiesJson = JsonSerializer.Serialize(fighter.Abilities, JsonOptions),
+                AbilitiesJson = JsonSerializer.Serialize(
+                    fighter.InitialState.Abilities,
+                    JsonOptions
+                ),
                 ActiveWeaponJson = fighter.InitialState.ActiveWeapon is null
                     ? null
                     : JsonSerializer.Serialize(fighter.InitialState.ActiveWeapon, JsonOptions),
