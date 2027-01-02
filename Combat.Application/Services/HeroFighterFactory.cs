@@ -100,7 +100,18 @@ public static class HeroFighterFactory
         )
         {
             ActiveWeapon = data.Inventory.ActiveWeapon,
-            Traits = traits,
+            Traits = traits with
+            {
+                Gear =
+                    data.Inventory.Powers.Count == 0
+                        ? null
+                        : new PowerState
+                        {
+                            Endurance = power?.Endurance ?? 0,
+                            StrengthScale = magical ? 0 : scale?.Strength ?? 100,
+                            Powers = data.Inventory.Powers.DistinctBy(p => p.Code).ToArray(),
+                        },
+            },
             CriticalChance = Math.Min(
                 75,
                 Stat(FighterStat.CritChance, FighterInitialState.DefaultCriticalChance)

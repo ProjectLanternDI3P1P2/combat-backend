@@ -114,6 +114,7 @@ public sealed class RewardsInventoryClient(
         return new InventorySnapshot
         {
             HeroId = heroId,
+            Powers = snapshot.Powers.Select(MapPower).OfType<PassivePower>().ToArray(),
             ActiveWeapon = MapWeapon(snapshot.ActiveWeapon),
             Equipment = snapshot
                 .EquipmentLook?.Items.Select(item => new FighterEquipmentItem(
@@ -149,6 +150,39 @@ public sealed class RewardsInventoryClient(
                 }),
             ],
         };
+    }
+
+    // A newer Reward service may know powers this Combat version cannot yet resolve.
+    // Keep the underlying equipment and its ordinary modifiers in that case.
+    private static PassivePower? MapPower(EquipmentPower p)
+    {
+        if (
+            string.IsNullOrWhiteSpace(p.CatalogueCode)
+            || p.Amount is <= 0 or > 500
+            || p.Threshold is < 1 or > 100
+            || p.ChancePercent is < 1 or > 100
+            || p.CooldownRounds is < 0 or > 100
+            || p.Duration is < 0 or > 100
+            || p.MaxStacks is < 1 or > 20
+            || !Enum.TryParse<PowerTrigger>(p.Trigger, out var trigger)
+            || !Enum.IsDefined(trigger)
+            || !Enum.TryParse<PowerOperation>(p.Operation, out var operation)
+            || !Enum.IsDefined(operation)
+        )
+            return null;
+        return new PassivePower(
+            p.CatalogueCode,
+            p.Name,
+            p.Description,
+            trigger,
+            operation,
+            p.Amount,
+            p.Threshold,
+            p.CooldownRounds,
+            p.ChancePercent,
+            p.Duration,
+            p.MaxStacks
+        );
     }
 
     private static FighterWeapon? MapWeapon(CombatWeapon? weapon)

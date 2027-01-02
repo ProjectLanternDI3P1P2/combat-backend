@@ -6,6 +6,7 @@ namespace Combat.Domain.ValueObjects;
 /// <summary>Frozen secondary stats. Defaults also resume fights saved before equipment V1.</summary>
 public sealed record CombatTraits
 {
+    public PowerState? Gear { get; init; }
     public int MagicPower { get; init; }
     public bool MagicalWeapon { get; init; }
     public bool SpellCaster { get; init; }

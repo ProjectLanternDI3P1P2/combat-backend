@@ -294,6 +294,21 @@ public class RewardsInventoryClientTests
         };
         if (equipped)
         {
+            var power = new EquipmentPower
+            {
+                CatalogueCode = "watch-sword-5",
+                Name = "Measured blow",
+                Trigger = "Attack",
+                Operation = "AttackDamage",
+                Amount = 12,
+                Threshold = 3,
+                ChancePercent = 100,
+                MaxStacks = 1,
+            };
+            reply.Powers.Add(power);
+            var unknown = power.Clone();
+            unknown.Operation = "FuturePower";
+            reply.Powers.Add(unknown);
             reply.EquipmentLook = new CombatEquipmentLook
             {
                 Items =
@@ -373,6 +388,9 @@ public class RewardsInventoryClientTests
             inventory.Equipment.Should().BeNull();
         if (equipped)
         {
+            var passive = Assert.Single(inventory.Powers);
+            Assert.Equal(PowerOperation.AttackDamage, passive.Operation);
+            Assert.Equal(3, passive.Threshold);
             inventory.ActiveWeapon!.BaseDamage.Should().Be(20);
             var item = inventory.Items.Should().ContainSingle().Subject;
             item.ItemId.Should().Be(stack);
